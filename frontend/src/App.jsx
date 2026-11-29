@@ -64,6 +64,9 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [indicators, setIndicators] = useState([]);
+  const [tenders, setTenders] = useState([]);
+  const [showTenderForm, setShowTenderForm] = useState(false);
+  const [tenderForm, setTenderForm] = useState({external_id:"",title:"",procuring_entity:"",published_at:"",deadline_at:"",estimated_value:"",source_url:"",requirements_text:"",bidder_count:""});
   const [cases, setCases] = useState([]);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
@@ -88,7 +91,7 @@ function App() {
   const loadData = useCallback(async (authToken) => {
     setLoading(true); setError("");
     try {
-      const [me, indicatorData, caseData] = await Promise.all([
+      const [me, indicatorData, caseData, tenderData] = await Promise.all([
         apiRequest(`${API}/auth/me`, {}, authToken),
         apiRequest(`${API}/indicators?limit=100`, {}, authToken),
         apiRequest(`${API}/cases`, {}, authToken).catch(() => [])
@@ -120,6 +123,30 @@ function App() {
       setCaseTitle(""); setCaseDescription(""); setCaseSeverity("medium"); setShowCaseForm(false);
       setNotice("Парванда ба система сабт шуд."); await loadData(token);
     } catch (err) { setError(err.message); }
+  }
+
+  async function createTender(e) {
+    e.preventDefault(); setError(""); setNotice("");
+    try {
+      const payload = {
+        ...tenderForm,
+        published_at: new Date(tenderForm.published_at).toISOString(),
+        deadline_at: new Date(tenderForm.deadline_at).toISOString(),
+        estimated_value: tenderForm.estimated_value ? Number(tenderForm.estimated_value) : null,
+        bidder_count: tenderForm.bidder_count === "" ? null : Number(tenderForm.bidder_count),
+        currency: "TJS"
+      };
+      await apiRequest(`${API}/tenders`, {method:"POST",body:JSON.stringify(payload)}, token);
+      setTenderForm({external_id:"",title:"",procuring_entity:"",published_at:"",deadline_at:"",estimated_value:"",source_url:"",requirements_text:"",bidder_count:""});
+      setShowTenderForm(false); setNotice("Тендер сабт ва бо қоидаҳои ACPT таҳлил шуд."); await loadData(token);
+    } catch(err) { setError(err.message); }
+  }
+
+  async function reanalyzeTender(tenderId) {
+    try {
+      await apiRequest(`${API}/tenders/${tenderId}/analyze`,{method:"POST"},token);
+      setNotice("Таҳлили тендер нав карда шуд."); await loadData(token);
+    } catch(err) { setError(err.message); }
   }
 
   async function openEvidence(caseItem) {
@@ -229,7 +256,27 @@ function App() {
           <div className="table-wrap"><table><thead><tr><th>ID</th><th>Корбар</th><th>Нақш</th><th>Ҳолат</th><th>Амал</th></tr></thead><tbody>{users.map(u=><tr key={u.id}><td>#{u.id}</td><td>{u.username}</td><td><select className="inline-select" value={userRoleDraft[u.id]||u.role} onChange={e=>setUserRoleDraft(v=>({...v,[u.id]:e.target.value}))}><option value="viewer">viewer</option><option value="analyst">analyst</option><option value="investigator">investigator</option><option value="admin">admin</option></select></td><td><span className={`status ${u.is_active?"complete":"pending"}`}>{u.is_active?"Фаъол":"Интизор"}</span></td><td><div className="inline-actions">{!u.is_active&&<button className="text-button" onClick={()=>activateUser(u.id)}>Фаъолсозӣ</button>}<button className="text-button" onClick={()=>updateUserRole(u.id)}>Сабти нақш</button></div></td></tr>)}</tbody></table></div>
           {!users.length&&<p className="empty-state">Корбарон ёфт нашуданд.</p>}
         </article>}
-                {["tenders","companies","finance","documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
+                {active==="tenders" && <article className="panel table-panel">
+          <div className="panel-heading"><div><h2>Таҳлили тендерҳо</h2><p>Маълумоти воридшуда ва нишонаҳои хавфи шарҳшаванда</p></div>{["admin","analyst"].includes(user.role)&&<button className="primary-button compact" onClick={()=>setShowTenderForm(v=>!v)}><Plus size={15}/> Тендери нав</button>}</div>
+          {showTenderForm && <form className="case-form tender-form" onSubmit={createTender}>
+            <div className="tender-form-grid">
+              <label>Рақами тендер<input required minLength={2} maxLength={80} value={tenderForm.external_id} onChange={e=>setTenderForm(v=>({...v,external_id:e.target.value}))}/></label>
+              <label>Номи тендер<input required minLength={5} maxLength={240} value={tenderForm.title} onChange={e=>setTenderForm(v=>({...v,title:e.target.value}))}/></label>
+              <label>Муассисаи харидор<input required minLength={2} value={tenderForm.procuring_entity} onChange={e=>setTenderForm(v=>({...v,procuring_entity:e.target.value}))}/></label>
+              <label>Арзиши тахминӣ (сомонӣ)<input type="number" min="0" step="0.01" value={tenderForm.estimated_value} onChange={e=>setTenderForm(v=>({...v,estimated_value:e.target.value}))}/></label>
+              <label>Санаи нашр<input type="datetime-local" required value={tenderForm.published_at} onChange={e=>setTenderForm(v=>({...v,published_at:e.target.value}))}/></label>
+              <label>Муҳлати ниҳоӣ<input type="datetime-local" required value={tenderForm.deadline_at} onChange={e=>setTenderForm(v=>({...v,deadline_at:e.target.value}))}/></label>
+              <label>Шумораи иштирокчиён<input type="number" min="0" step="1" value={tenderForm.bidder_count} onChange={e=>setTenderForm(v=>({...v,bidder_count:e.target.value}))}/></label>
+              <label>Истиноди манбаи аслӣ<input type="url" required placeholder="https://..." value={tenderForm.source_url} onChange={e=>setTenderForm(v=>({...v,source_url:e.target.value}))}/></label>
+            </div>
+            <label>Матни талаботи тендер<textarea maxLength={12000} value={tenderForm.requirements_text} onChange={e=>setTenderForm(v=>({...v,requirements_text:e.target.value}))} placeholder="Матни талаботро аз манбаи аслӣ ворид кунед..."/></label>
+            <div className="form-actions"><button className="primary-button compact">Сабт ва таҳлил</button><button type="button" className="outline-button" onClick={()=>setShowTenderForm(false)}>Бекор кардан</button></div>
+          </form>}
+          <div className="table-wrap"><table><thead><tr><th>Рақам</th><th>Тендер</th><th>Муассиса</th><th>Иштирокчиён</th><th>Risk Score</th><th>Сатҳ</th><th>Манбаъ</th></tr></thead><tbody>{tenders.map(t=><tr key={t.id}><td>{t.external_id}</td><td>{t.title}</td><td>{t.procuring_entity}</td><td>{t.bidder_count??"—"}</td><td><strong>{t.risk_score??"—"}/100</strong></td><td><span className={`status ${t.risk_level}-status`}>{t.risk_level}</span></td><td><a href={t.source_url} target="_blank" rel="noreferrer">Манбаи аслӣ ↗</a></td></tr>)}</tbody></table></div>
+          {!tenders.length&&<p className="empty-state">Ҳоло тендер сабт нашудааст. Барои санҷиш танҳо маълумоти намунавӣ ё манбаи кушодаи иҷозатдодашударо истифода баред.</p>}
+          {tenders.map(t=><div className="tender-analysis-card" key={`analysis-${t.id}`}><div className="panel-heading"><div><strong>{t.external_id} · {t.risk_score}/100</strong><p>{t.risk_level==="high"?"Нишонаи хавфи баланд":t.risk_level==="medium"?"Нишонаи хавфи миёна":"Нишонаи хавфи паст"} · {t.analysis?.length||0} қоидаи мувофиқ</p></div>{["admin","analyst"].includes(user.role)&&<button className="text-button" onClick={()=>reanalyzeTender(t.id)}>Аз нав таҳлил</button>}</div>{(t.analysis||[]).map((f,i)=><div className="finding-row" key={`${t.id}-${f.code}-${i}`}><span className="finding-points">+{f.points}</span><div><strong>{f.code}</strong><p>{f.reason}</p></div></div>)}{!t.analysis?.length&&<p className="muted-note">Қоидаҳои санҷидашуда нишонаи хавф наёфтанд. Ин кафолати набудани хавф нест.</p>}<small className="muted-note">Натиҷа танҳо барои санҷиши инсонӣ аст. <a href={t.source_url} target="_blank" rel="noreferrer">Манбаи аслӣ</a></small></div>)}
+        </article>}
+        {["tenders","companies","finance","documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
         {active==="dashboard" && <div className="disclaimer"><ShieldCheck size={17}/><p><strong>Муҳим:</strong> ACPT танҳо нишонаҳои эҳтимолии хавфро муайян мекунад. Натиҷаи алгоритм далели коррупсия ё гунаҳкор будани шахс нест. Ҳар ҳолат бояд аз ҷониби мутахассиси ваколатдор санҷида шавад.</p></div>}
         <footer>© 2026 ACPT · Маълумот аз сервери пайвастшуда · Ҳамаи ҳуқуқҳо ҳифз шудаанд</footer>
       </section>
