@@ -3,15 +3,18 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
-from app.models import AuditEvent, Evidence, ReviewCase, RiskIndicator, User
+from app.models import AuditEvent, Evidence, ReviewCase, RiskIndicator, Tender, User
 from app.schemas import RiskIndicatorCreate, RiskIndicatorRead
 from app.auth import get_current_user, require_roles
 from app.auth_schemas import RegisterRequest, TokenResponse, UserRead
 from app.case_schemas import CaseCreate, CaseRead, CaseUpdate, EvidenceCreate, EvidenceRead, UserAdminRead
 from app.security import create_access_token, hash_password, verify_password
+from app.tender_schemas import TenderCreate, TenderRead
+from app.tender_analysis import analyze_tender
 
 app = FastAPI(title=settings.app_name, description="API-и ACPT барои таҳлил ва мониторинги нишонаҳои эҳтимолии хавф.", version=settings.app_version)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
@@ -116,6 +119,68 @@ def update_case(case_id: int, payload: CaseUpdate, db: Session = Depends(get_db)
     db.commit()
     db.refresh(case)
     return case
+
+
+@app.post("/api/v1/tenders", response_model=TenderRead, status_code=201)
+def create_tender(payload: TenderCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
+    if db.query(Tender).filter(Tender.external_id == payload.external_id).first():
+        raise HTTPException(status_code=409, detail="Tender external_id already exists")
+    data = payload.model_dump()
+    data["source_url"] = str(payload.source_url)
+    try:
+        result = analyze_tender(data)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    tender = Tender(
+        **data,
+        risk_score=result["risk_score"],
+        risk_level=result["risk_level"],
+        analysis=result["findings"],
+        analyzed_at=datetime.now(timezone.utc),
+    )
+    db.add(tender)
+    try:
+        db.flush()
+        audit(db, user.id, "create_and_analyze_tender", "tender", str(tender.id), f"external_id={tender.external_id}; score={tender.risk_score}")
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Tender external_id already exists") from exc
+    db.refresh(tender)
+    return tender
+
+@app.get("/api/v1/tenders", response_model=list[TenderRead])
+def list_tenders(limit: int = 50, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+    return db.query(Tender).order_by(Tender.created_at.desc()).limit(limit).all()
+
+@app.get("/api/v1/tenders/{tender_id}", response_model=TenderRead)
+def get_tender(tender_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    tender = db.get(Tender, tender_id)
+    if not tender:
+        raise HTTPException(status_code=404, detail="Tender not found")
+    return tender
+
+@app.post("/api/v1/tenders/{tender_id}/analyze", response_model=TenderRead)
+def reanalyze_tender(tender_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
+    tender = db.get(Tender, tender_id)
+    if not tender:
+        raise HTTPException(status_code=404, detail="Tender not found")
+    result = analyze_tender({
+        "published_at": tender.published_at,
+        "deadline_at": tender.deadline_at,
+        "bidder_count": tender.bidder_count,
+        "requirements_text": tender.requirements_text,
+    })
+    tender.risk_score = result["risk_score"]
+    tender.risk_level = result["risk_level"]
+    tender.analysis = result["findings"]
+    tender.analyzed_at = datetime.now(timezone.utc)
+    audit(db, user.id, "reanalyze_tender", "tender", str(tender.id), f"score={tender.risk_score}")
+    db.commit()
+    db.refresh(tender)
+    return tender
 
 @app.post("/api/v1/indicators", response_model=RiskIndicatorRead, status_code=201)
 def create_indicator(payload: RiskIndicatorCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
