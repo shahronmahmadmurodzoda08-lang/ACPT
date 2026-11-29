@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: acpt
+      POSTGRES_USER: acpt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - acpt_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acpt -d acpt"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [acpt_internal]
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: ACPT API
+      APP_VERSION: 0.2.0
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://acpt:${POSTGRES_PASSWORD}@db:5432/acpt
+      ALLOWED_ORIGINS: https://acpt.tj,https://www.acpt.tj,http://localhost:5173,http://127.0.0.1:5173
+    depends_on:
+      db:
+        condition: service_healthy
+    expose: ["8000"]
+    networks: [acpt_internal, acpt_edge]
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ACPT_DOMAIN: ${ACPT_DOMAIN:-acpt.tj}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+    networks: [acpt_edge]
+volumes:
+  acpt_postgres_data:
+  caddy_data:
+  caddy_config:
+networks:
+  acpt_internal:
+    internal: true
+  acpt_edge:
