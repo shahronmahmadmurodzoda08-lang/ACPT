@@ -65,6 +65,7 @@ function App() {
   const [query, setQuery] = useState("");
   const [indicators, setIndicators] = useState([]);
   const [tenders, setTenders] = useState([]);
+  const [companies, setCompanies] = useState([]);
   const [showTenderForm, setShowTenderForm] = useState(false);
   const [tenderForm, setTenderForm] = useState({external_id:"",title:"",procuring_entity:"",published_at:"",deadline_at:"",estimated_value:"",source_url:"",requirements_text:"",bidder_count:""});
   const [cases, setCases] = useState([]);
@@ -91,7 +92,7 @@ function App() {
   const loadData = useCallback(async (authToken) => {
     setLoading(true); setError("");
     try {
-      const [me, indicatorData, caseData, tenderData] = await Promise.all([
+      const [me, indicatorData, caseData, tenderData, companyData] = await Promise.all([
         apiRequest(`${API}/auth/me`, {}, authToken),
         apiRequest(`${API}/indicators?limit=100`, {}, authToken),
         apiRequest(`${API}/cases`, {}, authToken).catch(() => []),
@@ -277,7 +278,14 @@ function App() {
           {!tenders.length&&<p className="empty-state">Ҳоло тендер сабт нашудааст. Барои санҷиш танҳо маълумоти намунавӣ ё манбаи кушодаи иҷозатдодашударо истифода баред.</p>}
           {tenders.map(t=><div className="tender-analysis-card" key={`analysis-${t.id}`}><div className="panel-heading"><div><strong>{t.external_id} · {t.risk_score}/100</strong><p>{t.risk_level==="high"?"Нишонаи хавфи баланд":t.risk_level==="medium"?"Нишонаи хавфи миёна":"Нишонаи хавфи паст"} · {t.analysis?.length||0} қоидаи мувофиқ</p></div>{["admin","analyst"].includes(user.role)&&<button className="text-button" onClick={()=>reanalyzeTender(t.id)}>Аз нав таҳлил</button>}</div>{(t.analysis||[]).map((f,i)=><div className="finding-row" key={`${t.id}-${f.code}-${i}`}><span className="finding-points">+{f.points}</span><div><strong>{f.code}</strong><p>{f.reason}</p></div></div>)}{!t.analysis?.length&&<p className="muted-note">Қоидаҳои санҷидашуда нишонаи хавф наёфтанд. Ин кафолати набудани хавф нест.</p>}<small className="muted-note">Натиҷа танҳо барои санҷиши инсонӣ аст. <a href={t.source_url} target="_blank" rel="noreferrer">Манбаи аслӣ</a></small></div>)}
         </article>}
-        {["tenders","companies","finance","documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
+        {active==="companies" && <article className="panel table-panel">
+          <div className="panel-heading"><div><h2>Таҳлили фаъолияти ширкатҳо</h2><p>Ҷамъбасти ғолибиятҳо аз тендерҳои сабтшуда дар ACPT</p></div><button className="outline-button" onClick={()=>loadData(token)}><RefreshCw size={14}/> Навсозӣ</button></div>
+          <p className="muted-note">Номҳо танҳо баъди муқаррарсозии фосила ва ҳарфҳои калон/хурд гурӯҳбандӣ мешаванд. Номҳои гуногуни ҳуқуқӣ худкор як ширкат ҳисоб карда намешаванд.</p>
+          <div className="table-wrap"><table><thead><tr><th>Ширкат</th><th>Тендерҳои ғолибшуда</th><th>Ҷамъи арзиши сабтшуда</th><th>Асъор</th></tr></thead><tbody>{companies.map((co,i)=><tr key={co.company_name+i}><td><strong>{co.company_name}</strong></td><td>{co.tender_count}</td><td>{co.total_recorded_value??"Ҳисоб нашудааст"}</td><td>{co.currency_consistent?co.currency:"Асъорҳои гуногун"}</td></tr>)}</tbody></table></div>
+          {!companies.length&&<p className="empty-state">Маълумоти ғолибони тендерҳо ҳанӯз ворид нашудааст.</p>}
+          {companies.map((co,i)=><section className="company-detail" key={co.company_name+i}><h3>{co.company_name} · {co.tender_count} тендер</h3><p className="muted-note">{co.interpretation}</p><div className="company-tender-list">{co.tenders.map(t=><div className="company-tender" key={t.external_id}><div><strong>{t.external_id} · {t.title}</strong><small>{t.procuring_entity} · {t.estimated_value??"Арзиш нест"} {t.currency}</small></div><a href={t.source_url} target="_blank" rel="noreferrer">Манбаъ ↗</a></div>)}</div></section>)}
+        </article>}
+        {["finance","documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
         {active==="dashboard" && <div className="disclaimer"><ShieldCheck size={17}/><p><strong>Муҳим:</strong> ACPT танҳо нишонаҳои эҳтимолии хавфро муайян мекунад. Натиҷаи алгоритм далели коррупсия ё гунаҳкор будани шахс нест. Ҳар ҳолат бояд аз ҷониби мутахассиси ваколатдор санҷида шавад.</p></div>}
         <footer>© 2026 ACPT · Маълумот аз сервери пайвастшуда · Ҳамаи ҳуқуқҳо ҳифз шудаанд</footer>
       </section>
