@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import RiskMap from "./MapView.jsx";
 import {
   Activity, AlertTriangle, BarChart3, Bell, Building2, ChevronDown,
   ClipboardList, FileSearch, FolderKanban, LayoutDashboard, LogOut,
@@ -331,13 +332,9 @@ function App() {
           </section>}
         </article>}
         {active==="analytics" && <article className="panel table-panel">
-          <div className="panel-heading"><div><h2>Харитаи ҷуғрофии Тоҷикистон</h2><p>Харитаи асосӣ барои ҷойгиркунии минбаъдаи нишонаҳои хавф</p></div><span className="status pending">Қабати хавф: интизори маълумот</span></div>
-          <div className="risk-map-frame">
-            <iframe title="Харитаи Тоҷикистон — OpenStreetMap" src="https://www.openstreetmap.org/export/embed.html?bbox=67.3%2C36.6%2C75.2%2C41.1&layer=mapnik" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
-          </div>
-          <div className="map-legend"><span><i className="map-dot map-high"/>Хавфи баланд</span><span><i className="map-dot map-medium"/>Хавфи миёна</span><span><i className="map-dot map-low"/>Хавфи паст</span></div>
-          <div className="disclaimer"><ShieldCheck size={17}/><p>Ин харита ҳоло заминаи ҷуғрофӣ аст. Нишонаҳои ранга ҳанӯз гузошта нашудаанд, зеро сабтҳои ACPT минтақа ё координатаи тасдиқшуда надоранд. Ҷойгир кардани нуқтаҳои тахминӣ метавонад муассисаро нодуруст нишон диҳад.</p></div>
-          <section className="panel analytics-section"><h2>Омодасозии қабати маълумот</h2><p className="muted-note">Қадами навбатӣ: илова кардани минтақа ва координата ба сабти тендер, санҷиши дурустии ҷойгиршавӣ ва танҳо баъд нишон додани нуқтаҳои хавф дар харита.</p></section>
+          <div className="panel-heading"><div><h2>Харитаи интерактивии Тоҷикистон</h2><p>Шаҳрҳо, маҳаллаҳо ва муассисаҳои ҷамъиятӣ</p></div><span className="status pending">Маълумоти OpenStreetMap</span></div>
+          <RiskMap/>
+          <div className="disclaimer"><ShieldCheck size={17}/><p>Нишонаҳои харита танҳо ҷойгиршавии объектҳои сабтшударо нишон медиҳанд. Онҳо нишондиҳандаи коррупсия ё хавфи ҳуқуқӣ нестанд. Барои ин мақсад маълумоти санҷидашудаи ACPT бояд алоҳида пайваст шавад.</p></div>
         </article>}
         {active==="dashboard" && <div className="disclaimer"><ShieldCheck size={17}/><p><strong>Муҳим:</strong> ACPT танҳо нишонаҳои эҳтимолии хавфро муайян мекунад. Натиҷаи алгоритм далели коррупсия ё гунаҳкор будани шахс нест. Ҳар ҳолат бояд аз ҷониби мутахассиси ваколатдор санҷида шавад.</p></div>}
         <footer>© 2026 ACPT · Маълумот аз сервери пайвастшуда · Ҳамаи ҳуқуқҳо ҳифз шудаанд</footer>
