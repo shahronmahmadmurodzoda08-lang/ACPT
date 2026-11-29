@@ -72,6 +72,13 @@ function App() {
   const [caseTitle, setCaseTitle] = useState("");
   const [caseDescription, setCaseDescription] = useState("");
   const [caseSeverity, setCaseSeverity] = useState("medium");
+  const [selectedCase, setSelectedCase] = useState(null);
+  const [evidence, setEvidence] = useState([]);
+  const [evidenceTitle, setEvidenceTitle] = useState("");
+  const [evidenceSource, setEvidenceSource] = useState("");
+  const [evidenceNote, setEvidenceNote] = useState("");
+  const [users, setUsers] = useState([]);
+  const [userRoleDraft, setUserRoleDraft] = useState({});
 
   const logout = useCallback(() => {
     sessionStorage.removeItem("acpt-token"); setToken(""); setUser(null);
@@ -87,6 +94,10 @@ function App() {
         apiRequest(`${API}/cases`, {}, authToken).catch(() => [])
       ]);
       setUser(me); setIndicators(indicatorData); setCases(caseData);
+      if (me.role === "admin") {
+        const userData = await apiRequest(`${API}/admin/users`, {}, authToken);
+        setUsers(userData);
+      } else { setUsers([]); }
     } catch (err) {
       if (err.message.includes("credentials") || err.message.includes("authentication")) logout();
       setError(err.message);
@@ -109,6 +120,46 @@ function App() {
       setCaseTitle(""); setCaseDescription(""); setCaseSeverity("medium"); setShowCaseForm(false);
       setNotice("Парванда ба система сабт шуд."); await loadData(token);
     } catch (err) { setError(err.message); }
+  }
+
+  async function openEvidence(caseItem) {
+    setSelectedCase(caseItem); setEvidence([]); setEvidenceTitle(""); setEvidenceSource(""); setEvidenceNote("");
+    try { const rows = await apiRequest(`${API}/cases/${caseItem.id}/evidence`, {}, token); setEvidence(rows); }
+    catch (err) { setError(err.message); }
+  }
+
+  async function addEvidence(e) {
+    e.preventDefault(); if (!selectedCase) return;
+    try {
+      await apiRequest(`${API}/cases/${selectedCase.id}/evidence`, {method:"POST",body:JSON.stringify({title:evidenceTitle,source_reference:evidenceSource,note:evidenceNote})}, token);
+      setEvidenceTitle(""); setEvidenceSource(""); setEvidenceNote("");
+      setEvidence(await apiRequest(`${API}/cases/${selectedCase.id}/evidence`,{},token));
+      setNotice("Далел ба парванда илова шуд.");
+    } catch(err) { setError(err.message); }
+  }
+
+  async function updateCase(caseId, patch) {
+    try {
+      await apiRequest(`${API}/cases/${caseId}`, {method:"PATCH",body:JSON.stringify(patch)}, token);
+      setNotice("Маълумоти парванда нав шуд."); await loadData(token);
+      if (selectedCase?.id === caseId) setSelectedCase(current => ({...current,...patch}));
+    } catch(err) { setError(err.message); }
+  }
+
+  async function updateUserRole(userId) {
+    const role = userRoleDraft[userId];
+    if (!role) return;
+    try {
+      await apiRequest(`${API}/admin/users/${userId}?role=${encodeURIComponent(role)}`, {method:"PATCH"}, token);
+      setNotice("Нақши корбар нав карда шуд."); await loadData(token);
+    } catch(err) { setError(err.message); }
+  }
+
+  async function activateUser(userId) {
+    try {
+      await apiRequest(`${API}/admin/users/${userId}/activate`, {method:"POST"}, token);
+      setNotice("Ҳисоби корбар фаъол шуд."); await loadData(token);
+    } catch(err) { setError(err.message); }
   }
 
   const filteredIndicators = useMemo(() => indicators.filter(x => [x.title,x.category,x.description,x.source_reference].join(" ").toLowerCase().includes(query.toLowerCase())), [indicators,query]);
