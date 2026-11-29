@@ -49,7 +49,8 @@ function queryFor(b, zoom) {
 }
 export default function RiskMap() {
   const host=useRef(null), mapRef=useRef(null), markersRef=useRef(null), abortRef=useRef(null), timerRef=useRef(null), cacheRef=useRef(new Map());
-  const [type,setType]=useState("all"), [items,setItems]=useState([]), [loading,setLoading]=useState(false), [error,setError]=useState(""), [zoom,setZoom]=useState(6), [query,setQuery]=useState(""), [count,setCount]=useState(0);\n  const typeRef=useRef("all");
+  const [type,setType]=useState("all"), [items,setItems]=useState([]), [loading,setLoading]=useState(false), [error,setError]=useState(""), [zoom,setZoom]=useState(6), [query,setQuery]=useState(""), [count,setCount]=useState(0);
+  const typeRef=useRef("all");
   useEffect(()=>{
     if(!host.current||mapRef.current) return;
     const map=L.map(host.current,{zoomControl:false,preferCanvas:true,minZoom:5,maxZoom:19}).setView([38.9,71.0],7);
