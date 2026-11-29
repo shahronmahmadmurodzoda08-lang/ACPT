@@ -163,7 +163,7 @@ function App() {
   }
 
   const filteredIndicators = useMemo(() => indicators.filter(x => [x.title,x.category,x.description,x.source_reference].join(" ").toLowerCase().includes(query.toLowerCase())), [indicators,query]);
-  const current = modules.find(item => item.id === active) || modules[0];
+  const current = modules.find(item => item.id === active) || (active === "admin" ? { label: "Идоракунии корбарон" } : modules[0]);
   if (!token || !user) return <LoginScreen onLogin={setToken}/>;
 
   const highCount = indicators.filter(x=>x.risk_level==="high").length;
