@@ -51,11 +51,11 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.execute("""
-        CREATE FUNCTION prevent_audit_event_mutation() RETURNS trigger AS $
+        CREATE FUNCTION prevent_audit_event_mutation() RETURNS trigger AS $$
         BEGIN
             RAISE EXCEPTION 'audit_events is append-only';
         END;
-        $ LANGUAGE plpgsql;
+        $$ LANGUAGE plpgsql;
     """)
     op.execute("""
         CREATE TRIGGER audit_events_no_mutation
