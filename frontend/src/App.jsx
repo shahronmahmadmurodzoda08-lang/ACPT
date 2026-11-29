@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, AlertTriangle, BarChart3, Bell, Building2, ChevronDown,
-  ClipboardList, FileSearch, FolderKanban, LayoutDashboard, Menu,
-  Moon, Search, Settings, ShieldCheck, Sun, Users, X
+  ClipboardList, FileSearch, FolderKanban, LayoutDashboard, LogOut,
+  Menu, Moon, Search, Settings, ShieldCheck, Sun, Users, X, Plus,
+  RefreshCw, LockKeyhole, FileText, CheckCircle2
 } from "lucide-react";
 
+const API = "/api/v1";
 const modules = [
   { id: "dashboard", label: "Панели идоракунӣ", icon: LayoutDashboard },
   { id: "tenders", label: "Таҳлили тендерҳо", icon: ClipboardList },
@@ -15,121 +17,160 @@ const modules = [
   { id: "analytics", label: "Харитаи хавфҳо", icon: Activity }
 ];
 
-const metrics = [
-  { label: "Санҷишҳои анҷомшуда", value: "128", note: "Маълумоти намоишӣ", icon: ShieldCheck },
-  { label: "Нишонаҳои хавф", value: "24", note: "Талабгори санҷиши инсонӣ", icon: AlertTriangle },
-  { label: "Парвандаҳои кушода", value: "08", note: "Дар марҳилаи баррасӣ", icon: FolderKanban },
-  { label: "Муассисаҳои таҳлилшуда", value: "36", note: "Маълумоти намоишӣ", icon: Building2 }
-];
+async function apiRequest(path, options = {}, token = "") {
+  const headers = { ...(options.headers || {}) };
+  if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(path, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || `Хатои сервер: ${response.status}`);
+  return data;
+}
+
+function LoginScreen({ onLogin }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(e) {
+    e.preventDefault(); setError(""); setBusy(true);
+    try {
+      const body = new URLSearchParams({ username, password });
+      const result = await apiRequest(`${API}/auth/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+      onLogin(result.access_token);
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+  return <div className="auth-screen">
+    <form className="auth-card" onSubmit={submit}>
+      <div className="brand-mark auth-mark"><ShieldCheck size={27}/></div>
+      <div className="eyebrow">ANTI-CORRUPTION PLATFORM OF TAJIKISTAN</div>
+      <h1>Воридшавӣ ба ACPT</h1>
+      <p>Барои идомаи кор маълумоти ҳисоби худро ворид кунед.</p>
+      <label>Номи корбар<input autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required minLength={4}/></label>
+      <label>Парол<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>
+      {error && <div className="form-error" role="alert">{error}</div>}
+      <button className="primary-button" disabled={busy}>{busy ? "Санҷиш..." : "Ворид шудан"}</button>
+      <small>Ҳисобҳои нав танҳо баъди тасдиқи администратор фаъол мешаванд.</small>
+    </form>
+  </div>;
+}
 
 function App() {
+  const [token, setToken] = useState(() => sessionStorage.getItem("acpt-token") || "");
+  const [user, setUser] = useState(null);
   const [active, setActive] = useState("dashboard");
   const [theme, setTheme] = useState(() => localStorage.getItem("acpt-theme") || "dark");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [indicators, setIndicators] = useState([]);
+  const [cases, setCases] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [showCaseForm, setShowCaseForm] = useState(false);
+  const [caseTitle, setCaseTitle] = useState("");
+  const [caseDescription, setCaseDescription] = useState("");
+  const [caseSeverity, setCaseSeverity] = useState("medium");
+
+  const logout = useCallback(() => {
+    sessionStorage.removeItem("acpt-token"); setToken(""); setUser(null);
+    setIndicators([]); setCases([]);
+  }, []);
+
+  const loadData = useCallback(async (authToken) => {
+    setLoading(true); setError("");
+    try {
+      const [me, indicatorData, caseData] = await Promise.all([
+        apiRequest(`${API}/auth/me`, {}, authToken),
+        apiRequest(`${API}/indicators?limit=100`, {}, authToken),
+        apiRequest(`${API}/cases`, {}, authToken).catch(() => [])
+      ]);
+      setUser(me); setIndicators(indicatorData); setCases(caseData);
+    } catch (err) {
+      if (err.message.includes("credentials") || err.message.includes("authentication")) logout();
+      setError(err.message);
+    } finally { setLoading(false); }
+  }, [logout]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("acpt-theme", theme);
   }, [theme]);
 
-  const current = modules.find((item) => item.id === active) || modules[0];
-  const title = current.label;
+  useEffect(() => {
+    if (token) { sessionStorage.setItem("acpt-token", token); loadData(token); }
+  }, [token, loadData]);
 
-  return (
-    <div className="app-shell">
-      {mobileOpen && <button className="mobile-backdrop" aria-label="Пӯшидани меню" onClick={() => setMobileOpen(false)} />}
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
-        <div className="brand">
-          <div className="brand-mark"><ShieldCheck size={23} /></div>
-          <div><strong>ACPT</strong><span>MONITORING PLATFORM</span></div>
-          <button className="icon-button close-menu" onClick={() => setMobileOpen(false)} aria-label="Пӯшидан"><X size={19} /></button>
-        </div>
-        <div className="workspace-label">АСОСӢ</div>
-        <nav className="nav-list">
-          {modules.map((item) => {
-            const Icon = item.icon;
-            return <button key={item.id} className={`nav-item ${active === item.id ? "active" : ""}`} onClick={() => { setActive(item.id); setMobileOpen(false); }}>
-              <Icon size={18} /><span>{item.label}</span>
-            </button>;
-          })}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="security-note"><ShieldCheck size={17} /><span>Таҳлил бо далел ва шаффофият</span></div>
-          <button className="nav-item"><Settings size={18} /><span>Танзимот</span></button>
-          <div className="version">ACPT Demo · v0.1.0</div>
-        </div>
-      </aside>
+  async function createCase(e) {
+    e.preventDefault(); setError(""); setNotice("");
+    try {
+      await apiRequest(`${API}/cases`, { method: "POST", body: JSON.stringify({ title: caseTitle, description: caseDescription, severity: caseSeverity }) }, token);
+      setCaseTitle(""); setCaseDescription(""); setCaseSeverity("medium"); setShowCaseForm(false);
+      setNotice("Парванда ба система сабт шуд."); await loadData(token);
+    } catch (err) { setError(err.message); }
+  }
 
-      <main className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Меню"><Menu size={20} /></button>
-            <div className="breadcrumb">ACPT <span>/</span> {title}</div>
-          </div>
-          <div className="topbar-actions">
-            <label className="search-box"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ҷустуҷӯ..." /></label>
-            <button className="icon-button" aria-label="Огоҳиномаҳо"><Bell size={18} /><i /></button>
-            <button className="icon-button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Тағйири мавзӯъ">
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button className="profile-button"><span className="avatar">A</span><span className="profile-name">Admin</span><ChevronDown size={15} /></button>
-          </div>
-        </header>
+  const filteredIndicators = useMemo(() => indicators.filter(x => [x.title,x.category,x.description,x.source_reference].join(" ").toLowerCase().includes(query.toLowerCase())), [indicators,query]);
+  const current = modules.find(item => item.id === active) || modules[0];
+  if (!token || !user) return <LoginScreen onLogin={setToken}/>;
 
-        <section className="content">
-          <div className="page-heading">
-            <div><div className="eyebrow">ANTI-CORRUPTION PLATFORM OF TAJIKISTAN</div><h1>{title}</h1>
-              <p>Муайянсозӣ ва таҳлили нишонаҳои эҳтимолии хавф бо далелҳои санҷишшаванда.</p></div>
-            <div className="demo-badge"><span /> РЕЖИМИ НАМОИШӢ</div>
-          </div>
+  const highCount = indicators.filter(x=>x.risk_level==="high").length;
+  const mediumCount = indicators.filter(x=>x.risk_level==="medium").length;
+  const metrics = [
+    {label:"Нишонаҳои сабтшуда",value:indicators.length,note:"Аз PostgreSQL",icon:ShieldCheck},
+    {label:"Хавфи баланд",value:highCount,note:"Нишонаҳои санҷишталаб",icon:AlertTriangle},
+    {label:"Парвандаҳои кушода",value:cases.filter(x=>x.status==="open").length,note:"Аз базаи маълумот",icon:FolderKanban},
+    {label:"Хавфи миёна",value:mediumCount,note:"Нишонаҳои миёна",icon:Activity}
+  ];
 
-          {active === "dashboard" ? <>
-            <div className="metric-grid">
-              {metrics.map((metric) => { const Icon = metric.icon; return <article className="metric-card" key={metric.label}>
-                <div className="metric-top"><span>{metric.label}</span><div className="metric-icon"><Icon size={19} /></div></div>
-                <strong>{metric.value}</strong><small>{metric.note}</small>
-              </article>; })}
-            </div>
-            <div className="section-grid">
-              <article className="panel overview-panel">
-                <div className="panel-heading"><div><h2>Нишондиҳандаҳои хавф</h2><p>Тақсимоти намунавии натиҷаҳои таҳлил</p></div><span className="period">30 рӯзи охир <ChevronDown size={14} /></span></div>
-                <div className="chart-area">
-                  <div className="chart-y"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
-                  <div className="chart-bars">
-                    {[42, 68, 50, 82, 58, 92, 64, 74, 46, 62, 86, 55].map((h, i) => <div className="bar-column" key={i}><div className="bar" style={{ height: h + "%" }} /></div>)}
-                  </div>
-                </div>
-                <div className="chart-legend"><span><i className="legend-blue" /> Нишонаҳои муайяншуда</span><span><i className="legend-muted" /> Маълумоти намунавӣ</span></div>
-              </article>
-              <article className="panel alerts-panel">
-                <div className="panel-heading"><div><h2>Нишонаҳои охирин</h2><p>Намунаҳои санҷишӣ</p></div><button className="text-button" onClick={() => setActive("cases")}>Ҳамааш <span>→</span></button></div>
-                <div className="alert-row"><span className="risk-dot high" /><div><strong>Муҳлати кӯтоҳи тендер</strong><small>Тендери намунавӣ · 2 соат пеш</small></div><b className="risk-label high-text">Баланд</b></div>
-                <div className="alert-row"><span className="risk-dot medium" /><div><strong>Такрори ғолибият</strong><small>Ширкати намунавӣ · 5 соат пеш</small></div><b className="risk-label medium-text">Миёна</b></div>
-                <div className="alert-row"><span className="risk-dot low" /><div><strong>Фарқияти нарх</strong><small>Ҳуҷҷати намунавӣ · 1 рӯз пеш</small></div><b className="risk-label low-text">Паст</b></div>
-              </article>
-            </div>
-            <article className="panel table-panel">
-              <div className="panel-heading"><div><h2>Санҷишҳои охирин</h2><p>Рӯйхати намунавии фаъолияти платформа</p></div><button className="outline-button" onClick={() => setActive("tenders")}>Кушодани таҳлил</button></div>
-              <div className="table-wrap"><table><thead><tr><th>Объект</th><th>Навъи таҳлил</th><th>Нишонаи хавф</th><th>Сана</th><th>Ҳолат</th></tr></thead>
-                <tbody>
-                  <tr><td>Тендери DEMO-001</td><td>Таҳлили тендер</td><td><span className="status high-status">Баланд</span></td><td>30.11.2026</td><td><span className="status pending">Дар баррасӣ</span></td></tr>
-                  <tr><td>Ширкати DEMO-014</td><td>Таҳлили ширкат</td><td><span className="status medium-status">Миёна</span></td><td>29.11.2026</td><td><span className="status complete">Санҷида шуд</span></td></tr>
-                  <tr><td>Ҳуҷҷати DEMO-022</td><td>Таҳлили ҳуҷҷат</td><td><span className="status low-status">Паст</span></td><td>28.11.2026</td><td><span className="status pending">Дар баррасӣ</span></td></tr>
-                </tbody></table></div>
+  return <div className="app-shell">
+    {mobileOpen && <button className="mobile-backdrop" aria-label="Пӯшидани меню" onClick={()=>setMobileOpen(false)}/>}
+    <aside className={`sidebar ${mobileOpen?"sidebar-open":""}`}>
+      <div className="brand"><div className="brand-mark"><ShieldCheck size={23}/></div><div><strong>ACPT</strong><span>MONITORING PLATFORM</span></div><button className="icon-button close-menu" onClick={()=>setMobileOpen(false)} aria-label="Пӯшидан"><X size={19}/></button></div>
+      <div className="workspace-label">АСОСӢ</div>
+      <nav className="nav-list">{modules.map(item=>{const Icon=item.icon;return <button key={item.id} className={`nav-item ${active===item.id?"active":""}`} onClick={()=>{setActive(item.id);setMobileOpen(false);}}><Icon size={18}/><span>{item.label}</span></button>;})}</nav>
+      <div className="sidebar-bottom"><div className="security-note"><ShieldCheck size={17}/><span>Таҳлил бо далел ва шаффофият</span></div><button className="nav-item"><Settings size={18}/><span>Танзимот</span></button><div className="version">ACPT · v0.3.0</div></div>
+    </aside>
+    <main className="main-area">
+      <header className="topbar">
+        <div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Меню"><Menu size={20}/></button><div className="breadcrumb">ACPT <span>/</span> {current.label}</div></div>
+        <div className="topbar-actions"><label className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ҷустуҷӯи нишонаҳо..."/></label><button className="icon-button" onClick={()=>loadData(token)} aria-label="Навсозӣ"><RefreshCw size={17}/></button><button className="icon-button" onClick={()=>setTheme(theme==="dark"?"light":"dark")} aria-label="Тағйири мавзӯъ">{theme==="dark"?<Sun size={18}/>:<Moon size={18}/>}</button><button className="profile-button" onClick={logout}><span className="avatar">{user.username.slice(0,1).toUpperCase()}</span><span className="profile-name">{user.username}</span><LogOut size={15}/></button></div>
+      </header>
+      <section className="content">
+        <div className="page-heading"><div><div className="eyebrow">ANTI-CORRUPTION PLATFORM OF TAJIKISTAN</div><h1>{current.label}</h1><p>Маълумоти воқеӣ аз API ва PostgreSQL. Ҳар нишона танҳо барои санҷиши инсонӣ аст.</p></div><div className="demo-badge"><span/> {user.role.toUpperCase()}</div></div>
+        {notice && <div className="success-message"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice("")}>×</button></div>}
+        {error && <div className="form-error global-error" role="alert">{error}<button onClick={()=>setError("")}>×</button></div>}
+        {loading && <div className="loading-line">Маълумот бор шуда истодааст...</div>}
+        {active==="dashboard" && <>
+          <div className="metric-grid">{metrics.map(m=>{const Icon=m.icon;return <article className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className="metric-icon"><Icon size={19}/></div></div><strong>{m.value}</strong><small>{m.note}</small></article>;})}</div>
+          <div className="section-grid">
+            <article className="panel overview-panel"><div className="panel-heading"><div><h2>Тақсимоти нишонаҳо</h2><p>Аз маълумоти сабтшуда дар база</p></div></div>
+              <div className="risk-summary"><div><span className="risk-dot high"/><b>Баланд</b><strong>{highCount}</strong></div><div><span className="risk-dot medium"/><b>Миёна</b><strong>{mediumCount}</strong></div><div><span className="risk-dot low"/><b>Паст</b><strong>{indicators.filter(x=>x.risk_level==="low").length}</strong></div></div>
+              <p className="muted-note">Ин ҳисобот танҳо аз нишонаҳое иборат аст, ки ба ACPT ворид шудаанд.</p>
             </article>
-            <div className="disclaimer"><ShieldCheck size={17} /><p><strong>Муҳим:</strong> ACPT танҳо нишонаҳои эҳтимолии хавфро муайян мекунад. Натиҷаи алгоритм далели коррупсия ё гунаҳкор будани шахс нест. Ҳар ҳолат бояд аз ҷониби мутахассиси ваколатдор санҷида шавад.</p></div>
-          </> : <article className="panel module-placeholder">
-            <div className="placeholder-icon"><current.icon size={28} /></div>
-            <h2>{title}</h2>
-            <p>Ин модул дар марҳилаи таҳия қарор дорад. Дар ин бахш функсияҳои воқеии таҳлил, манбаъҳои маълумот ва сабти далелҳо илова карда мешаванд.</p>
-            <span className="status pending">Дар нақшаи таҳия</span>
-          </article>}
-          <footer>© 2026 ACPT · Версияи намоишӣ · Барои санҷиш бо маълумоти сохта</footer>
-        </section>
-      </main>
-    </div>
-  );
+            <article className="panel alerts-panel"><div className="panel-heading"><div><h2>Парвандаҳои охирин</h2><p>Аз пойгоҳи маълумот</p></div><button className="text-button" onClick={()=>setActive("cases")}>Ҳамааш →</button></div>
+              {cases.slice(0,4).length ? cases.slice(0,4).map(c=><div className="alert-row" key={c.id}><span className={`risk-dot ${c.severity}`}/><div><strong>{c.title}</strong><small>Парвандаи #{c.id}</small></div><b className="risk-label">{c.status==="open"?"Кушода":c.status}</b></div>) : <p className="empty-state">Ҳоло парванда сабт нашудааст.</p>}
+            </article>
+          </div>
+          <IndicatorsTable items={filteredIndicators}/>
+        </>}
+        {active==="cases" && <article className="panel table-panel">
+          <div className="panel-heading"><div><h2>Парвандаҳои санҷишӣ</h2><p>Парвандаҳои воқеан сабтшуда дар PostgreSQL</p></div><button className="primary-button compact" onClick={()=>setShowCaseForm(!showCaseForm)}><Plus size={15}/> Парвандаи нав</button></div>
+          {showCaseForm && <form className="case-form" onSubmit={createCase}><label>Номи парванда<input value={caseTitle} onChange={e=>setCaseTitle(e.target.value)} minLength={4} maxLength={180} required/></label><label>Тавсиф<textarea value={caseDescription} onChange={e=>setCaseDescription(e.target.value)} minLength={10} maxLength={5000} required/></label><label>Дараҷаи хавф<select value={caseSeverity} onChange={e=>setCaseSeverity(e.target.value)}><option value="low">Паст</option><option value="medium">Миёна</option><option value="high">Баланд</option></select></label><div className="form-actions"><button className="primary-button compact">Сабт кардан</button><button type="button" className="outline-button" onClick={()=>setShowCaseForm(false)}>Бекор кардан</button></div></form>}
+          <div className="table-wrap"><table><thead><tr><th>ID</th><th>Номи парванда</th><th>Дараҷаи хавф</th><th>Ҳолат</th><th>Сана</th></tr></thead><tbody>{cases.map(c=><tr key={c.id}><td>#{c.id}</td><td>{c.title}</td><td><span className={`status ${c.severity}-status`}>{c.severity}</span></td><td><span className="status pending">{c.status}</span></td><td>{new Date(c.created_at).toLocaleDateString("tg-TJ")}</td></tr>)}</tbody></table></div>
+          {!cases.length && <p className="empty-state">Парвандаҳо ҳоло вуҷуд надоранд. Барои сохтани парвандаи аввал тугмаи «Парвандаи нав»-ро пахш кунед.</p>}
+        </article>}
+        {["tenders","companies","finance","documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
+        {active==="dashboard" && <div className="disclaimer"><ShieldCheck size={17}/><p><strong>Муҳим:</strong> ACPT танҳо нишонаҳои эҳтимолии хавфро муайян мекунад. Натиҷаи алгоритм далели коррупсия ё гунаҳкор будани шахс нест. Ҳар ҳолат бояд аз ҷониби мутахассиси ваколатдор санҷида шавад.</p></div>}
+        <footer>© 2026 ACPT · Маълумот аз сервери пайвастшуда · Ҳамаи ҳуқуқҳо ҳифз шудаанд</footer>
+      </section>
+    </main>
+  </div>;
+}
+
+function IndicatorsTable({items}) {
+  return <article className="panel table-panel"><div className="panel-heading"><div><h2>Нишонаҳои хавфи сабтшуда</h2><p>Рӯйхати нишонаҳо аз API</p></div></div><div className="table-wrap"><table><thead><tr><th>Объект</th><th>Категория</th><th>Сатҳи хавф</th><th>Манбаъ</th><th>Ҳолат</th></tr></thead><tbody>{items.map(x=><tr key={x.id}><td>{x.title}</td><td>{x.category}</td><td><span className={`status ${x.risk_level}-status`}>{x.risk_level}</span></td><td>{x.source_reference}</td><td><span className="status pending">{x.status}</span></td></tr>)}</tbody></table></div>{!items.length&&<p className="empty-state">Нишонаҳо ёфт нашуданд. Маълумот метавонад ҳанӯз ворид нашуда бошад.</p>}</article>;
 }
 
 export default App;
