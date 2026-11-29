@@ -17,6 +17,7 @@ from app.tender_schemas import TenderCreate, TenderRead
 from app.tender_analysis import analyze_tender
 from app.company_analysis import summarize_company_activity
 from app.company_schemas import CompanyActivityRead
+from app.financial_analysis import analyze_recorded_prices
 
 app = FastAPI(title=settings.app_name, description="API-и ACPT барои таҳлил ва мониторинги нишонаҳои эҳтимолии хавф.", version=settings.app_version)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
@@ -151,6 +152,22 @@ def create_tender(payload: TenderCreate, db: Session = Depends(get_db), user: Us
     db.refresh(tender)
     return tender
 
+
+
+@app.get("/api/v1/finance/price-comparisons")
+def price_comparisons(limit: int = 2000, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst", "investigator"))):
+    if not 1 <= limit <= 5000:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 5000")
+    rows = db.query(Tender).filter(Tender.estimated_value.isnot(None)).order_by(Tender.created_at.desc()).limit(limit).all()
+    records = [{
+        "external_id": row.external_id,
+        "title": row.title,
+        "procuring_entity": row.procuring_entity,
+        "estimated_value": row.estimated_value,
+        "currency": row.currency,
+        "source_url": row.source_url,
+    } for row in rows]
+    return analyze_recorded_prices(records)
 
 @app.get("/api/v1/companies/activity", response_model=list[CompanyActivityRead])
 def company_activity(limit: int = 1000, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst", "investigator"))):
