@@ -221,7 +221,7 @@ function App() {
             <h3>Далелҳо ва манбаъҳо</h3>
             <div className="evidence-list">{evidence.map(ev=><div className="evidence-item" key={ev.id}><FileText size={17}/><div><strong>{ev.title}</strong><small>{ev.source_reference}</small><p>{ev.note}</p></div></div>)}{!evidence.length&&<p className="empty-state">Барои ин парванда ҳоло далел сабт нашудааст.</p>}</div>
             {["admin","investigator"].includes(user.role) && <form className="case-form" onSubmit={addEvidence}><h3>Иловаи далели нав</h3><label>Номи далел<input value={evidenceTitle} onChange={e=>setEvidenceTitle(e.target.value)} minLength={3} maxLength={180} required/></label><label>Манбаъ ё рақами ҳуҷҷат<input value={evidenceSource} onChange={e=>setEvidenceSource(e.target.value)} minLength={5} maxLength={500} required/></label><label>Шарҳ<textarea value={evidenceNote} onChange={e=>setEvidenceNote(e.target.value)} minLength={5} maxLength={5000} required/></label><button className="primary-button compact">Сабти далел</button></form>}
-          </section>
+          </section>}
           {!cases.length && <p className="empty-state">Парвандаҳо ҳоло вуҷуд надоранд. Барои сохтани парвандаи аввал тугмаи «Парвандаи нав»-ро пахш кунед.</p>}
         </article>}
 {active==="admin" && user.role==="admin" && <article className="panel table-panel">
