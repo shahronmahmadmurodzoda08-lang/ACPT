@@ -117,19 +117,6 @@ def update_case(case_id: int, payload: CaseUpdate, db: Session = Depends(get_db)
     db.refresh(case)
     return case
 
-@app.get("/api/v1/cases/{case_id}/evidence", response_model=list[EvidenceRead])
-def list_evidence(case_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst", "investigator"))):
-    if not db.get(ReviewCase, case_id):
-        raise HTTPException(status_code=404, detail="Case not found")
-    return db.query(Evidence).filter(Evidence.case_id == case_id).order_by(Evidence.created_at.asc()).all()
-
-@app.get("/api/v1/audit", response_model=None)
-def list_audit_events(limit: int = 100, db: Session = Depends(get_db), user: User = Depends(require_roles("admin"))):
-    if not 1 <= limit <= 500:
-        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
-    rows = db.query(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(limit).all()
-    return [{"id":x.id,"actor_id":x.actor_id,"action":x.action,"entity_type":x.entity_type,"entity_id":x.entity_id,"details":x.details,"created_at":x.created_at} for x in rows]
-
 @app.post("/api/v1/indicators", response_model=RiskIndicatorRead, status_code=201)
 def create_indicator(payload: RiskIndicatorCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
     item = RiskIndicator(**payload.model_dump())
