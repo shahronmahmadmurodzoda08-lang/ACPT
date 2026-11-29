@@ -52,7 +52,7 @@ export default function RiskMap() {
   const [type,setType]=useState("all"), [items,setItems]=useState([]), [loading,setLoading]=useState(false), [error,setError]=useState(""), [zoom,setZoom]=useState(6), [query,setQuery]=useState(""), [count,setCount]=useState(0);\n  const typeRef=useRef("all");
   useEffect(()=>{
     if(!host.current||mapRef.current) return;
-    const map=L.map(host.current,{zoomControl:false,preferCanvas:true,minZoom:5,maxZoom:19}).setView([38.9,71.0],6);
+    const map=L.map(host.current,{zoomControl:false,preferCanvas:true,minZoom:5,maxZoom:19}).setView([38.9,71.0],7);
     L.control.zoom({position:"bottomright"}).addTo(map);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}).addTo(map);
     const group=L.markerClusterGroup({chunkedLoading:true,showCoverageOnHover:false,maxClusterRadius:48,disableClusteringAtZoom:14});
