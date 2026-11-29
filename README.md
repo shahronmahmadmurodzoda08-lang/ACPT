@@ -22,7 +22,7 @@ ACPT платформа барои муайянсозӣ, таҳлил ва мо�
 6. Харитаи хавфҳо ва таҳлил
 
 ## Меъмории ниҳоӣ
-- Frontend: React + Vite
+- Frontend: React + Vite (login, authenticated dashboard, live indicators and case creation wired to API)
 - Android: Capacitor (марҳилаи баъдӣ)
 - Backend: Python + FastAPI
 - Database: PostgreSQL 16 аз оғоз
@@ -85,6 +85,14 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 - `POST /api/v1/cases/{id}/evidence`
 - `GET /api/v1/cases/{id}/evidence`
 - `GET /api/v1/audit` — танҳо администратор
+
+### Интерфейси пайвастшуда
+- Воридшавӣ тавассути JWT token.
+- Маълумоти корбар аз `/auth/me` гирифта мешавад.
+- Панели идоракунӣ аз API нишондиҳандаҳо ва парвандаҳоро мехонад.
+- Формаи эҷоди парванда ба PostgreSQL сабт мекунад.
+- Ҷустуҷӯ рӯйхати нишонаҳои гирифташударо филтр мекунад.
+- Сохтани production frontend дар GitHub Actions санҷида мешавад.
 
 ## Нақшҳо
 - `admin` — идоракунии система ва корбарон
