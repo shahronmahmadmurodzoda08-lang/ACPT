@@ -82,6 +82,7 @@ function App() {
   const [caseSeverity, setCaseSeverity] = useState("medium");
   const [selectedCase, setSelectedCase] = useState(null);
   const [evidence, setEvidence] = useState([]);
+  const [caseHistory, setCaseHistory] = useState([]);
   const [evidenceTitle, setEvidenceTitle] = useState("");
   const [evidenceSource, setEvidenceSource] = useState("");
   const [evidenceNote, setEvidenceNote] = useState("");
@@ -170,9 +171,14 @@ function App() {
   }
 
   async function openEvidence(caseItem) {
-    setSelectedCase(caseItem); setEvidence([]); setEvidenceTitle(""); setEvidenceSource(""); setEvidenceNote("");
-    try { const rows = await apiRequest(`${API}/cases/${caseItem.id}/evidence`, {}, token); setEvidence(rows); }
-    catch (err) { setError(err.message); }
+    setSelectedCase(caseItem); setEvidence([]); setCaseHistory([]); setEvidenceTitle(""); setEvidenceSource(""); setEvidenceNote("");
+    try {
+      const [rows, history] = await Promise.all([
+        apiRequest(`${API}/cases/${caseItem.id}/evidence`, {}, token),
+        apiRequest(`${API}/cases/${caseItem.id}/history`, {}, token)
+      ]);
+      setEvidence(rows); setCaseHistory(history);
+    } catch (err) { setError(err.message); }
   }
 
   async function addEvidence(e) {
@@ -265,6 +271,8 @@ function App() {
               <label>Марҳилаи парванда<select value={selectedCase.status} onChange={e=>updateCase(selectedCase.id,{status:e.target.value})}><option value="open">Кушода</option><option value="in_review">Дар баррасӣ</option><option value="resolved">Ҳалшуда</option><option value="closed">Баста</option></select></label>
               {["admin","investigator"].includes(user.role) && <label>Масъул<select value={selectedCase.assigned_to||""} onChange={e=>updateCase(selectedCase.id,{assigned_to:e.target.value?Number(e.target.value):null})}><option value="">Масъул таъин нашудааст</option>{users.filter(u=>u.is_active&&["admin","investigator"].includes(u.role)).map(u=><option key={u.id} value={u.id}>{u.username} · {u.role}</option>)}</select></label>}
             </div>
+            <h3>Таърихи амалҳо (Audit Trail)</h3>
+            <div className="case-history">{caseHistory.map(event=><div className="case-history-item" key={event.id}><span className="history-marker"/><div><strong>{event.action==="create_case"?"Эҷоди парванда":event.action==="update_case"?"Навсозии парванда":event.action==="add_evidence"?"Иловаи далел":event.action}</strong><small>{new Date(event.created_at).toLocaleString("tg-TJ")} · Корбар #{event.actor_id??"система"}</small>{event.details&&<p>{event.details}</p>}</div></div>)}{!caseHistory.length&&<p className="empty-state">Таърихи амалҳо вуҷуд надорад.</p>}</div>
             <h3>Далелҳо ва манбаъҳо</h3>
             <div className="evidence-list">{evidence.map(ev=><div className="evidence-item" key={ev.id}><FileText size={17}/><div><strong>{ev.title}</strong><small>{ev.source_reference}</small><p>{ev.note}</p></div></div>)}{!evidence.length&&<p className="empty-state">Барои ин парванда ҳоло далел сабт нашудааст.</p>}</div>
             {["admin","investigator"].includes(user.role) && <form className="case-form" onSubmit={addEvidence}><h3>Иловаи далели нав</h3><label>Номи далел<input value={evidenceTitle} onChange={e=>setEvidenceTitle(e.target.value)} minLength={3} maxLength={180} required/></label><label>Манбаъ ё рақами ҳуҷҷат<input value={evidenceSource} onChange={e=>setEvidenceSource(e.target.value)} minLength={5} maxLength={500} required/></label><label>Шарҳ<textarea value={evidenceNote} onChange={e=>setEvidenceNote(e.target.value)} minLength={5} maxLength={5000} required/></label><button className="primary-button compact">Сабти далел</button></form>}
