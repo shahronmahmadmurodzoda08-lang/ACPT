@@ -9,6 +9,22 @@ on:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: acpt
+          POSTGRES_PASSWORD: test-password
+          POSTGRES_DB: acpt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U acpt -d acpt_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://acpt:test-password@localhost:5432/acpt_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -20,6 +36,12 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt pytest
+      - name: Apply PostgreSQL migrations
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Verify migration head
+        working-directory: backend
+        run: alembic current
       - name: Run backend unit tests
         run: pytest -q
 
