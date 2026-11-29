@@ -48,7 +48,7 @@ def test_restrictive_term_is_flagged_without_accusation():
     assert "гунаҳкорӣ нест" in result["disclaimer"]
 
 
-def test_score_is_capped_at_100():
+def test_combined_findings_raise_score_and_risk_level():
     data = sample(
         deadline_at=datetime(2026, 11, 1, 11, 0, tzinfo=timezone.utc),
         bidder_count=1,
@@ -56,6 +56,7 @@ def test_score_is_capped_at_100():
     )
     result = analyze_tender(data)
     assert result["risk_score"] == 75
+    assert result["risk_level"] == "high"
 
 
 def test_naive_datetime_is_rejected():
