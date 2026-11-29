@@ -1,0 +1,15 @@
+{$ACPT_DOMAIN:acpt.tj} {
+    encode zstd gzip
+    @api path /api/* /docs* /openapi.json
+    handle @api {
+        reverse_proxy api:8000
+    }
+    handle {
+        respond "ACPT frontend deployment is being prepared." 200
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+}
