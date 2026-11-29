@@ -84,6 +84,10 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 - `POST /api/v1/cases` ва `GET /api/v1/cases`
 - `POST /api/v1/cases/{id}/evidence`
 - `GET /api/v1/cases/{id}/evidence`
+- `PATCH /api/v1/cases/{id}` — тағйири марҳила ва масъул
+- `GET /api/v1/admin/users` — рӯйхати корбарон, танҳо администратор
+- `PATCH /api/v1/admin/users/{id}?role=...` — тағйири нақш
+- `POST /api/v1/admin/users/{id}/activate` — фаъолсозии ҳисоб
 - `GET /api/v1/audit` — танҳо администратор
 
 ### Интерфейси пайвастшуда
@@ -91,6 +95,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 - Маълумоти корбар аз `/auth/me` гирифта мешавад.
 - Панели идоракунӣ аз API нишондиҳандаҳо ва парвандаҳоро мехонад.
 - Формаи эҷоди парванда ба PostgreSQL сабт мекунад.
+- Илова ва дидани далелҳо аз дохили парванда.
+- Тағйири марҳилаи парванда ва таъини масъул.
+- Панели администратор барои фаъолсозии ҳисоб ва тағйири нақш.
 - Ҷустуҷӯ рӯйхати нишонаҳои гирифташударо филтр мекунад.
 - Сохтани production frontend дар GitHub Actions санҷида мешавад.
 
