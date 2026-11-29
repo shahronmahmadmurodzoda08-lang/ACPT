@@ -37,7 +37,7 @@ function classify(t={}) {
   if(t.amenity==="hospital"||t.amenity==="clinic"||t.amenity==="doctors") return "health";
   if(t.amenity==="fire_station") return "fire";
   if(t.landuse==="construction"||t.building==="construction"||t.construction) return "construction";
-  if(t.office==="government"||t.government||t.amenity==="townhall"||t.amenity==="courthouse"||t.amenity==="embassy"||t.building==="government") return "government";
+  if(t.office==="government"||t.government||t.amenity==="townhall"||t.amenity==="courthouse"||t.amenity==="embassy"||t.amenity==="public_building"||t.building==="government"||t.building==="public") return "government";
   if(t.amenity==="public_building"||t.office==="administrative"||t.building==="public"||t.boundary==="administrative") return "settlement";
   if(t.place && ["city","town","village","municipality","district","suburb"].includes(t.place)) return "settlement";
   return null;
@@ -49,7 +49,7 @@ function queryFor(b, zoom) {
 }
 export default function RiskMap() {
   const host=useRef(null), mapRef=useRef(null), markersRef=useRef(null), abortRef=useRef(null), timerRef=useRef(null), cacheRef=useRef(new Map());
-  const [type,setType]=useState("all"), [items,setItems]=useState([]), [loading,setLoading]=useState(false), [error,setError]=useState(""), [zoom,setZoom]=useState(6), [query,setQuery]=useState(""), [count,setCount]=useState(0);
+  const [type,setType]=useState("all"), [items,setItems]=useState([]), [loading,setLoading]=useState(false), [error,setError]=useState(""), [zoom,setZoom]=useState(6), [query,setQuery]=useState(""), [count,setCount]=useState(0);\n  const typeRef=useRef("all");
   useEffect(()=>{
     if(!host.current||mapRef.current) return;
     const map=L.map(host.current,{zoomControl:false,preferCanvas:true,minZoom:5,maxZoom:19}).setView([38.9,71.0],6);
@@ -57,7 +57,7 @@ export default function RiskMap() {
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}).addTo(map);
     const group=L.markerClusterGroup({chunkedLoading:true,showCoverageOnHover:false,maxClusterRadius:48,disableClusteringAtZoom:14});
     map.addLayer(group); mapRef.current=map; markersRef.current=group;
-    const refresh=()=>{setZoom(map.getZoom());clearTimeout(timerRef.current);timerRef.current=setTimeout(()=>load(map,type),500);};
+    const refresh=()=>{setZoom(map.getZoom());clearTimeout(timerRef.current);timerRef.current=setTimeout(()=>load(map,typeRef.current),500);};
     map.on("moveend",refresh); refresh();
     return ()=>{clearTimeout(timerRef.current);abortRef.current?.abort();map.off();map.remove();mapRef.current=null;};
   },[]);
@@ -77,7 +77,7 @@ export default function RiskMap() {
       const normalized=(data.elements||[]).map(el=>{
         const tags=el.tags||{},kind=classify(tags);if(!kind)return null;
         const lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;if(!Number.isFinite(lat)||!Number.isFinite(lon))return null;
-        const name=tags.name||tags["name:tg"]||tags["name:ru"]||tags.official_name||"Номи сабт нашудааст";
+        const name=tags["name:tg"]||tags.name||tags["name:ru"]||tags.official_name||"Номи сабт нашудааст";
         return {id:el.type+"/"+el.id,kind,name,lat,lon,tags,url:"https://www.openstreetmap.org/"+el.type+"/"+el.id};
       }).filter(Boolean);
       cacheRef.current.set(key,normalized);draw(normalized,typeFilter);
@@ -96,7 +96,7 @@ export default function RiskMap() {
     });
     setItems(visible);setCount(visible.length);setError("");
   }
-  useEffect(()=>{if(mapRef.current)load(mapRef.current,type);},[type]);
+  useEffect(()=>{typeRef.current=type;if(mapRef.current)load(mapRef.current,type);},[type]);
   async function searchPlace(e){
     e.preventDefault();if(!query.trim())return;setError("");
     try{const res=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=tj&limit=1&q="+encodeURIComponent(query.trim()),{headers:{"Accept":"application/json"}});if(!res.ok)throw new Error();const rows=await res.json();if(!rows.length)throw new Error();mapRef.current.flyTo([Number(rows[0].lat),Number(rows[0].lon)],13,{duration:1.6});}
