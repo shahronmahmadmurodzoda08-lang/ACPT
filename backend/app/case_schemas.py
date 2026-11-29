@@ -25,3 +25,16 @@ class EvidenceRead(EvidenceCreate):
     added_by: int
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+class CaseUpdate(BaseModel):
+    status: str | None = Field(default=None, pattern="^(open|in_review|resolved|closed)$")
+    assigned_to: int | None = None
+
+class UserAdminRead(BaseModel):
+    id: int
+    username: str
+    role: str
+    is_active: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
