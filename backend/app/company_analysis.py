@@ -49,7 +49,7 @@ def summarize_company_activity(tenders: list[dict[str, Any]]) -> list[dict[str, 
     for item in grouped.values():
         results.append({
             **item,
-            "total_recorded_value": str(item["total_recorded_value"]) if item["currency_consistent"] else None,
+            "total_recorded_value": format(item["total_recorded_value"].quantize(Decimal("0.01")), ".2f") if item["currency_consistent"] else None,
             "value_note": (
                 "Ҷамъ танҳо аз арзишҳои сабтшуда бо асъори якхела ҳисоб шудааст."
                 if item["currency_consistent"]
