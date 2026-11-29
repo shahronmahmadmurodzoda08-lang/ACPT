@@ -1,61 +1,49 @@
 from datetime import datetime, timezone
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from app.config import settings
+from app.database import get_db
+from app.models import RiskIndicator
+from app.schemas import RiskIndicatorCreate, RiskIndicatorRead
 
-app = FastAPI(
-    title="ACPT API",
-    description="API-и намоишии платформа барои таҳлили нишонаҳои эҳтимолии хавф.",
-    version="0.1.0",
-)
-
-# Дар марҳилаи истеҳсолӣ рӯйхати origin-ҳо бояд маҳдуд карда шавад.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
-
-class RiskIndicator(BaseModel):
-    title: str = Field(min_length=3, max_length=160)
-    category: str = Field(min_length=2, max_length=80)
-    description: str = Field(min_length=5, max_length=1000)
-    source_reference: str = Field(min_length=2, max_length=300)
-    risk_level: str = Field(pattern="^(low|medium|high)$")
+app = FastAPI(title=settings.app_name, description="API-и ACPT барои таҳлил ва мониторинги нишонаҳои эҳтимолии хавф.", version=settings.app_version)
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 
 @app.get("/")
 def root():
-    return {
-        "name": "ACPT API",
-        "version": "0.1.0",
-        "status": "demo",
-        "message": "API фаъол аст. Ин муҳити намоишӣ мебошад.",
-    }
+    return {"name": settings.app_name, "version": settings.app_version, "status": "running", "website": "https://acpt.tj"}
 
 @app.get("/api/health")
-def health():
-    return {"status": "ok", "timestamp": datetime.now(timezone.utc).isoformat()}
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+    return {"status": "ok", "database": "connected", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 @app.get("/api/v1/modules")
 def get_modules():
     return [
-        {"id": "tenders", "name": "Таҳлили тендерҳо"},
-        {"id": "companies", "name": "Таҳлили ширкатҳо"},
-        {"id": "finance", "name": "Таҳлили молиявӣ"},
-        {"id": "documents", "name": "Таҳлили ҳуҷҷатҳо"},
-        {"id": "cases", "name": "Идоракунии парвандаҳо"},
-        {"id": "analytics", "name": "Харитаи хавфҳо"},
+        {"id":"tenders","name":"Таҳлили тендерҳо"},
+        {"id":"companies","name":"Таҳлили ширкатҳо"},
+        {"id":"finance","name":"Таҳлили молиявӣ"},
+        {"id":"documents","name":"Таҳлили ҳуҷҷатҳо"},
+        {"id":"cases","name":"Идоракунии парвандаҳо"},
+        {"id":"analytics","name":"Харитаи хавфҳо"},
     ]
 
-@app.post("/api/v1/demo/indicators", status_code=201)
-def create_demo_indicator(indicator: RiskIndicator):
-    # Ҳоло маълумот дар база нигоҳ дошта намешавад; ин танҳо endpoint-и намоишист.
-    return {
-        "accepted": True,
-        "demo_only": True,
-        "indicator": indicator.model_dump(),
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "notice": "Нишонаи хавф далели коррупсия нест ва бояд аз ҷониби инсон санҷида шавад.",
-    }
+@app.post("/api/v1/indicators", response_model=RiskIndicatorRead, status_code=201)
+def create_indicator(payload: RiskIndicatorCreate, db: Session = Depends(get_db)):
+    item = RiskIndicator(**payload.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+@app.get("/api/v1/indicators", response_model=list[RiskIndicatorRead])
+def list_indicators(limit: int = 50, db: Session = Depends(get_db)):
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+    return db.query(RiskIndicator).order_by(RiskIndicator.created_at.desc()).limit(limit).all()
