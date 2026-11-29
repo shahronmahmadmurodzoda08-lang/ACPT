@@ -21,6 +21,7 @@ services:
       APP_NAME: ACPT API
       APP_VERSION: 0.2.0
       ENVIRONMENT: production
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       DATABASE_URL: postgresql+psycopg://acpt:${POSTGRES_PASSWORD}@db:5432/acpt
       ALLOWED_ORIGINS: https://acpt.tj,https://www.acpt.tj,http://localhost:5173,http://127.0.0.1:5173
     depends_on:
