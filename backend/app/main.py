@@ -10,7 +10,7 @@ from app.models import AuditEvent, Evidence, ReviewCase, RiskIndicator, User
 from app.schemas import RiskIndicatorCreate, RiskIndicatorRead
 from app.auth import get_current_user, require_roles
 from app.auth_schemas import RegisterRequest, TokenResponse, UserRead
-from app.case_schemas import CaseCreate, CaseRead, EvidenceCreate, EvidenceRead
+from app.case_schemas import CaseCreate, CaseRead, CaseUpdate, EvidenceCreate, EvidenceRead, UserAdminRead
 from app.security import create_access_token, hash_password, verify_password
 
 app = FastAPI(title=settings.app_name, description="API-и ACPT барои таҳлил ва мониторинги нишонаҳои эҳтимолии хавф.", version=settings.app_version)
@@ -79,6 +79,56 @@ def activate_user(user_id: int, db: Session = Depends(get_db), admin: User = Dep
     db.commit()
     db.refresh(user)
     return user
+
+@app.get("/api/v1/admin/users", response_model=list[UserAdminRead])
+def list_users(db: Session = Depends(get_db), admin: User = Depends(require_roles("admin"))):
+    return db.query(User).order_by(User.created_at.desc()).limit(200).all()
+
+@app.patch("/api/v1/admin/users/{user_id}", response_model=UserAdminRead)
+def update_user_role(user_id: int, role: str, db: Session = Depends(get_db), admin: User = Depends(require_roles("admin"))):
+    allowed_roles = {"admin", "analyst", "investigator", "viewer"}
+    if role not in allowed_roles:
+        raise HTTPException(status_code=422, detail="Invalid role")
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == admin.id and role != "admin":
+        raise HTTPException(status_code=400, detail="You cannot remove your own administrator role")
+    user.role = role
+    audit(db, admin.id, "change_user_role", "user", str(user.id), f"role={role}")
+    db.commit()
+    db.refresh(user)
+    return user
+
+@app.patch("/api/v1/cases/{case_id}", response_model=CaseRead)
+def update_case(case_id: int, payload: CaseUpdate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "investigator"))):
+    case = db.get(ReviewCase, case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if "assigned_to" in changes and changes["assigned_to"] is not None:
+        assignee = db.get(User, changes["assigned_to"])
+        if not assignee or not assignee.is_active or assignee.role not in {"admin", "investigator"}:
+            raise HTTPException(status_code=422, detail="Assignee must be an active administrator or investigator")
+    for key, value in changes.items():
+        setattr(case, key, value)
+    audit(db, user.id, "update_case", "review_case", str(case.id), str(changes))
+    db.commit()
+    db.refresh(case)
+    return case
+
+@app.get("/api/v1/cases/{case_id}/evidence", response_model=list[EvidenceRead])
+def list_evidence(case_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst", "investigator"))):
+    if not db.get(ReviewCase, case_id):
+        raise HTTPException(status_code=404, detail="Case not found")
+    return db.query(Evidence).filter(Evidence.case_id == case_id).order_by(Evidence.created_at.asc()).all()
+
+@app.get("/api/v1/audit", response_model=None)
+def list_audit_events(limit: int = 100, db: Session = Depends(get_db), user: User = Depends(require_roles("admin"))):
+    if not 1 <= limit <= 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
+    rows = db.query(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(limit).all()
+    return [{"id":x.id,"actor_id":x.actor_id,"action":x.action,"entity_type":x.entity_type,"entity_id":x.entity_id,"details":x.details,"created_at":x.created_at} for x in rows]
 
 @app.post("/api/v1/indicators", response_model=RiskIndicatorRead, status_code=201)
 def create_indicator(payload: RiskIndicatorCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
