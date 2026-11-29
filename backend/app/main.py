@@ -289,6 +289,52 @@ async def analyze_document(file: UploadFile = File(...), user: User = Depends(re
         "disclaimer": "Натиҷаҳо танҳо нишонаҳои матнӣ мебошанд. Онҳо далели қонуншиканӣ ё коррупсия нестанд ва санҷиши инсонӣ ҳатмист.",
     }
 
+
+@app.get("/api/v1/analytics/overview")
+def analytics_overview(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    tenders = db.query(Tender).order_by(Tender.created_at.desc()).limit(5000).all()
+    indicators = db.query(RiskIndicator).order_by(RiskIndicator.created_at.desc()).limit(5000).all()
+    cases = db.query(ReviewCase).order_by(ReviewCase.created_at.desc()).limit(5000).all()
+
+    tender_levels = {"high": 0, "medium": 0, "low": 0, "unrated": 0}
+    institution_stats = {}
+    for tender in tenders:
+        level = tender.risk_level if tender.risk_level in {"high", "medium", "low"} else "unrated"
+        tender_levels[level] += 1
+        name = "Муассисаи номаълум"
+        if tender.procuring_entity and tender.procuring_entity.strip():
+            name = tender.procuring_entity.strip()
+        item = institution_stats.setdefault(name, {"institution": name, "tender_count": 0, "high": 0, "medium": 0, "low": 0, "unrated": 0})
+        item["tender_count"] += 1
+        item[level] += 1
+
+    indicator_levels = {"high": 0, "medium": 0, "low": 0}
+    category_stats = {}
+    for indicator in indicators:
+        level = indicator.risk_level if indicator.risk_level in indicator_levels else None
+        if level:
+            indicator_levels[level] += 1
+        category = indicator.category or "Бекатегория"
+        category_stats[category] = category_stats.get(category, 0) + 1
+
+    case_statuses = {}
+    for case in cases:
+        case_statuses[case.status] = case_statuses.get(case.status, 0) + 1
+
+    institutions = sorted(institution_stats.values(), key=lambda x: (-x["high"], -x["tender_count"], x["institution"]))[:20]
+    categories = [{"category": key, "count": value} for key, value in sorted(category_stats.items(), key=lambda x: (-x[1], x[0]))]
+    return {
+        "totals": {"tenders": len(tenders), "indicators": len(indicators), "cases": len(cases)},
+        "tender_risk_levels": tender_levels,
+        "indicator_risk_levels": indicator_levels,
+        "case_statuses": case_statuses,
+        "institutions": institutions,
+        "indicator_categories": categories,
+        "geography_available": False,
+        "geography_note": "Дар сабтҳои ҷорӣ майдони минтақа ё координата вуҷуд надорад. Харитаи ҷуғрофӣ танҳо баъди ворид кардани ҷойгиршавии тасдиқшуда фаъол мешавад.",
+        "disclaimer": "Омор танҳо сабтҳои воридшудаи ACPT-ро ҷамъбаст мекунад. Рейтинг далели қонуншиканӣ ё коррупсия нест.",
+    }
+
 @app.get("/api/v1/audit")
 def list_audit_events(limit: int = 100, db: Session = Depends(get_db), user: User = Depends(require_roles("admin"))):
     if not 1 <= limit <= 500:
