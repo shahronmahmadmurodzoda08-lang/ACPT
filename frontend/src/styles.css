@@ -75,3 +75,5 @@
 .company-tender strong{display:block;font-size:10px}
 .company-tender small{display:block;margin-top:5px;color:var(--muted);font-size:9px}
 .company-tender a{white-space:nowrap;font-size:9px;color:var(--blue)}
+
+.cell-subtitle{display:block;margin-top:4px;color:var(--muted);font-size:9px}
