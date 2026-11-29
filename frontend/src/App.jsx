@@ -94,9 +94,10 @@ function App() {
       const [me, indicatorData, caseData, tenderData] = await Promise.all([
         apiRequest(`${API}/auth/me`, {}, authToken),
         apiRequest(`${API}/indicators?limit=100`, {}, authToken),
-        apiRequest(`${API}/cases`, {}, authToken).catch(() => [])
+        apiRequest(`${API}/cases`, {}, authToken).catch(() => []),
+        apiRequest(`${API}/tenders?limit=100`, {}, authToken).catch(() => [])
       ]);
-      setUser(me); setIndicators(indicatorData); setCases(caseData);
+      setUser(me); setIndicators(indicatorData); setCases(caseData); setTenders(tenderData);
       if (me.role === "admin") {
         const userData = await apiRequest(`${API}/admin/users`, {}, authToken);
         setUsers(userData);
