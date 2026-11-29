@@ -66,6 +66,7 @@ function App() {
   const [indicators, setIndicators] = useState([]);
   const [tenders, setTenders] = useState([]);
   const [companies, setCompanies] = useState([]);
+  const [priceComparisons, setPriceComparisons] = useState([]);
   const [showTenderForm, setShowTenderForm] = useState(false);
   const [tenderForm, setTenderForm] = useState({external_id:"",title:"",procuring_entity:"",published_at:"",deadline_at:"",estimated_value:"",source_url:"",requirements_text:"",bidder_count:""});
   const [cases, setCases] = useState([]);
@@ -92,7 +93,7 @@ function App() {
   const loadData = useCallback(async (authToken) => {
     setLoading(true); setError("");
     try {
-      const [me, indicatorData, caseData, tenderData, companyData] = await Promise.all([
+      const [me, indicatorData, caseData, tenderData, companyData, priceData] = await Promise.all([
         apiRequest(`${API}/auth/me`, {}, authToken),
         apiRequest(`${API}/indicators?limit=100`, {}, authToken),
         apiRequest(`${API}/cases`, {}, authToken).catch(() => []),
@@ -285,7 +286,14 @@ function App() {
           {!companies.length&&<p className="empty-state">Маълумоти ғолибони тендерҳо ҳанӯз ворид нашудааст.</p>}
           {companies.map((co,i)=><section className="company-detail" key={co.company_name+i}><h3>{co.company_name} · {co.tender_count} тендер</h3><p className="muted-note">{co.interpretation}</p><div className="company-tender-list">{co.tenders.map(t=><div className="company-tender" key={t.external_id}><div><strong>{t.external_id} · {t.title}</strong><small>{t.procuring_entity} · {t.estimated_value??"Арзиш нест"} {t.currency}</small></div><a href={t.source_url} target="_blank" rel="noreferrer">Манбаъ ↗</a></div>)}</div></section>)}
         </article>}
-        {["finance","documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
+        {active==="finance" && <article className="panel table-panel">
+          <div className="panel-heading"><div><h2>Таҳлили молиявӣ</h2><p>Муқоисаи арзиши тендерҳои дорои унвони якхела ва асъори якхела</p></div><button className="outline-button" onClick={()=>loadData(token)}><RefreshCw size={14}/> Навсозӣ</button></div>
+          <p className="muted-note">Барои муқоиса ҳадди ақал 3 сабти муқоисашаванда лозим аст. Фарқияти зиёда аз 50% танҳо барои санҷиши иловагӣ нишон дода мешавад.</p>
+          <div className="table-wrap"><table><thead><tr><th>Тендер</th><th>Арзиши сабтшуда</th><th>Медиана</th><th>Фарқият</th><th>Манбаъ</th></tr></thead><tbody>{priceComparisons.map(x=><tr key={x.external_id}><td><strong>{x.external_id}</strong><small className="cell-subtitle">{x.title}</small></td><td>{x.amount} {x.currency}</td><td>{x.group_median} {x.currency}</td><td><span className={`status ${x.deviation_percent>0?"high-status":"medium-status"}`}>{x.deviation_percent>0?"+":""}{x.deviation_percent}%</span></td><td><a href={x.source_url} target="_blank" rel="noreferrer">Манбаъ ↗</a></td></tr>)}</tbody></table></div>
+          {!priceComparisons.length&&<p className="empty-state">Ҳоло барои муқоисаи боэътимоди ибтидоӣ ҳадди ақал се тендер бо унвони якхела, асъори якхела ва арзиши сабтшуда лозим аст.</p>}
+          {priceComparisons.map(x=><div className="finding-row" key={`fin-${x.external_id}`}><span className="finding-points">{x.deviation_percent>0?"+":""}{x.deviation_percent}%</span><div><strong>{x.external_id} · фарқияти нисбӣ</strong><p>{x.reason}</p><p className="muted-note">{x.disclaimer}</p></div></div>)}
+        </article>}
+        {["documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
         {active==="dashboard" && <div className="disclaimer"><ShieldCheck size={17}/><p><strong>Муҳим:</strong> ACPT танҳо нишонаҳои эҳтимолии хавфро муайян мекунад. Натиҷаи алгоритм далели коррупсия ё гунаҳкор будани шахс нест. Ҳар ҳолат бояд аз ҷониби мутахассиси ваколатдор санҷида шавад.</p></div>}
         <footer>© 2026 ACPT · Маълумот аз сервери пайвастшуда · Ҳамаи ҳуқуқҳо ҳифз шудаанд</footer>
       </section>
