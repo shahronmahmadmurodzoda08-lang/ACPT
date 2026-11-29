@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import text
+from sqlalchemy import text, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import settings
@@ -334,6 +334,28 @@ def analytics_overview(db: Session = Depends(get_db), user: User = Depends(get_c
         "geography_note": "Дар сабтҳои ҷорӣ майдони минтақа ё координата вуҷуд надорад. Харитаи ҷуғрофӣ танҳо баъди ворид кардани ҷойгиршавии тасдиқшуда фаъол мешавад.",
         "disclaimer": "Омор танҳо сабтҳои воридшудаи ACPT-ро ҷамъбаст мекунад. Рейтинг далели қонуншиканӣ ё коррупсия нест.",
     }
+
+
+@app.get("/api/v1/cases/{case_id}/history")
+def case_history(case_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst", "investigator"))):
+    case = db.get(ReviewCase, case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+    rows = db.query(AuditEvent).filter(
+        or_(
+            (AuditEvent.entity_type == "review_case") & (AuditEvent.entity_id == str(case_id)),
+            (AuditEvent.entity_type == "evidence") & (AuditEvent.details.like(f"case={case_id};%")),
+        )
+    ).order_by(AuditEvent.created_at.desc()).limit(100).all()
+    return [{
+        "id": row.id,
+        "action": row.action,
+        "entity_type": row.entity_type,
+        "entity_id": row.entity_id,
+        "details": row.details,
+        "actor_id": row.actor_id,
+        "created_at": row.created_at,
+    } for row in rows]
 
 @app.get("/api/v1/audit")
 def list_audit_events(limit: int = 100, db: Session = Depends(get_db), user: User = Depends(require_roles("admin"))):
