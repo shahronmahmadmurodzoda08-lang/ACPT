@@ -67,6 +67,9 @@ function App() {
   const [tenders, setTenders] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [priceComparisons, setPriceComparisons] = useState([]);
+  const [documentFile, setDocumentFile] = useState(null);
+  const [documentResult, setDocumentResult] = useState(null);
+  const [documentBusy, setDocumentBusy] = useState(false);
   const [showTenderForm, setShowTenderForm] = useState(false);
   const [tenderForm, setTenderForm] = useState({external_id:"",title:"",procuring_entity:"",published_at:"",deadline_at:"",estimated_value:"",source_url:"",requirements_text:"",bidder_count:""});
   const [cases, setCases] = useState([]);
@@ -150,6 +153,20 @@ function App() {
       await apiRequest(`${API}/tenders/${tenderId}/analyze`,{method:"POST"},token);
       setNotice("Таҳлили тендер нав карда шуд."); await loadData(token);
     } catch(err) { setError(err.message); }
+  }
+
+  async function analyzeDocument(e) {
+    e.preventDefault();
+    if (!documentFile) return;
+    setError(""); setNotice(""); setDocumentBusy(true); setDocumentResult(null);
+    try {
+      const body = new FormData();
+      body.append("file", documentFile);
+      const result = await apiRequest(`${API}/documents/analyze`, { method: "POST", body }, token);
+      setDocumentResult(result);
+      setNotice("Ҳуҷҷат таҳлил шуд. Натиҷа барои санҷиши мутахассис пешниҳод гардид.");
+    } catch (err) { setError(err.message); }
+    finally { setDocumentBusy(false); }
   }
 
   async function openEvidence(caseItem) {
@@ -293,7 +310,19 @@ function App() {
           {!priceComparisons.length&&<p className="empty-state">Ҳоло барои муқоисаи боэътимоди ибтидоӣ ҳадди ақал се тендер бо унвони якхела, асъори якхела ва арзиши сабтшуда лозим аст.</p>}
           {priceComparisons.map(x=><div className="finding-row" key={`fin-${x.external_id}`}><span className="finding-points">{x.deviation_percent>0?"+":""}{x.deviation_percent}%</span><div><strong>{x.external_id} · фарқияти нисбӣ</strong><p>{x.reason}</p><p className="muted-note">{x.disclaimer}</p></div></div>)}
         </article>}
-        {["documents","analytics"].includes(active) && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи татбиқ қарор дорад. Пайвасти API ва маълумоти воқеӣ барои ин бахш дар марҳилаи навбатӣ илова мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
+        {active==="documents" && <article className="panel table-panel">
+          <div className="panel-heading"><div><h2>Таҳлили ҳуҷҷатҳои PDF</h2><p>Хондани матн ва муайян кардани ибораҳои марбут ба хавф</p></div><span className="status pending">Қоидаҳои шарҳшаванда</span></div>
+          <p className="muted-note">Файл то 10 MB, ҳадди аксар 100 саҳифа. Ҳуҷҷатҳои сканшуда ҳоло OCR надоранд. Матни ҳуҷҷат дар сервер нигоҳ дошта намешавад.</p>
+          <form className="case-form" onSubmit={analyzeDocument}>
+            <label>Интихоби ҳуҷҷати PDF<input type="file" accept="application/pdf,.pdf" onChange={e=>{setDocumentFile(e.target.files?.[0]||null);setDocumentResult(null);}} required /></label>
+            <div className="form-actions"><button className="primary-button compact" disabled={!documentFile||documentBusy}>{documentBusy?"Таҳлил идома дорад...":"Оғози таҳлил"}</button></div>
+          </form>
+          {documentResult && <section className="company-detail"><h3>{documentResult.filename}</h3><p className="muted-note">{documentResult.page_count} саҳифа · {documentResult.character_count} аломати матн</p>
+            {documentResult.findings.length ? documentResult.findings.map((f,i)=><div className="finding-row" key={f.code}><span className="finding-points">{i+1}</span><div><strong>{f.code}</strong><p>{f.reason}</p><small>Ибораҳои ёфтшуда: {f.matched_terms.join(", ")}</small></div></div>) : <p className="empty-state">Дар рӯйхати ибораҳои санҷидашуда мувофиқат ёфт нашуд. Ин маънои набудани хавфро надорад.</p>}
+            <p className="muted-note">{documentResult.disclaimer}</p>
+          </section>}
+        </article>}
+        {active==="analytics" && <article className="panel module-placeholder"><div className="placeholder-icon"><current.icon size={28}/></div><h2>{current.label}</h2><p>Ин модул дар марҳилаи таҳия қарор дорад. Харита танҳо баъди ворид кардани маълумоти санҷидашуда ва координатаҳои боэътимод фаъол мешавад.</p><span className="status pending">Дар марҳилаи таҳия</span></article>}
         {active==="dashboard" && <div className="disclaimer"><ShieldCheck size={17}/><p><strong>Муҳим:</strong> ACPT танҳо нишонаҳои эҳтимолии хавфро муайян мекунад. Натиҷаи алгоритм далели коррупсия ё гунаҳкор будани шахс нест. Ҳар ҳолат бояд аз ҷониби мутахассиси ваколатдор санҷида шавад.</p></div>}
         <footer>© 2026 ACPT · Маълумот аз сервери пайвастшуда · Ҳамаи ҳуқуқҳо ҳифз шудаанд</footer>
       </section>
