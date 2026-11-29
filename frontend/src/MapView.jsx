@@ -48,7 +48,7 @@ function queryFor(b, zoom) {
   return `[out:json][timeout:35];(nwr["amenity"~"^(school|university|college|police|hospital|clinic|doctors|fire_station|townhall|courthouse|embassy)$"](${box});nwr["office"~"^(government|administrative)$"](${box});nwr["government"](${box});nwr["amenity"="public_building"](${box});nwr["building"~"^(government|public|school|construction)$"](${box});nwr["landuse"="construction"](${box});nwr["construction"](${box});nwr["place"~"^(city|town|village|municipality|suburb)$"](${box}););out center tags;`;
 }
 export default function RiskMap() {
-  const host=useRef(null), mapRef=useRef(null), markersRef=useRef(null), abortRef=useRef(null), timerRef=useRef(null), cacheRef=useRef(new Map());
+  const host=useRef(null), mapRef=useRef(null), markersRef=useRef(null), abortRef=useRef(null), timerRef=useRef(null), cacheRef=useRef(new Map()), requestRef=useRef(0);
   const [type,setType]=useState("all"), [items,setItems]=useState([]), [loading,setLoading]=useState(false), [error,setError]=useState(""), [zoom,setZoom]=useState(6), [query,setQuery]=useState(""), [count,setCount]=useState(0);
   const typeRef=useRef("all");
   useEffect(()=>{
@@ -63,12 +63,14 @@ export default function RiskMap() {
     return ()=>{clearTimeout(timerRef.current);abortRef.current?.abort();map.off();map.remove();mapRef.current=null;};
   },[]);
   async function load(map,typeFilter) {
+    const requestId=++requestRef.current;
+    abortRef.current?.abort();
     const z=map.getZoom();
     if(z<7){setItems([]);setError("Барои дидани маҳаллаҳо ва муассисаҳо харитаро наздиктар кунед.");markersRef.current?.clearLayers();return;}
     if(z<9&&typeFilter!=="all"&&typeFilter!=="settlement"){setItems([]);setError("Барои дидани ин навъи муассисаҳо то сатҳи шаҳр ё маҳалла наздик кунед (масштаб 9+).");markersRef.current?.clearLayers();return;}
     const bounds=map.getBounds(), key=[z, bounds.getSouth().toFixed(2),bounds.getWest().toFixed(2),bounds.getNorth().toFixed(2),bounds.getEast().toFixed(2)].join(":");
-    if(cacheRef.current.has(key)){draw(cacheRef.current.get(key),typeFilter);return;}
-    abortRef.current?.abort();const controller=new AbortController();abortRef.current=controller;
+    if(cacheRef.current.has(key)){setLoading(false);draw(cacheRef.current.get(key),typeFilter);return;}
+    const controller=new AbortController();abortRef.current=controller;
     setLoading(true);setError("");
     try {
       const body="data="+encodeURIComponent(queryFor(bounds,z));
@@ -81,9 +83,10 @@ export default function RiskMap() {
         const name=tags["name:tg"]||tags.name||tags["name:ru"]||tags.official_name||"Номи сабт нашудааст";
         return {id:el.type+"/"+el.id,kind,name,lat,lon,tags,url:"https://www.openstreetmap.org/"+el.type+"/"+el.id};
       }).filter(Boolean);
-      cacheRef.current.set(key,normalized);draw(normalized,typeFilter);
-    } catch(e){if(e.name!=="AbortError")setError("Маълумоти OpenStreetMap ҳоло дастрас нест. Каме баъд аз нав кӯшиш кунед.");}
-    finally{if(!controller.signal.aborted)setLoading(false);}
+      cacheRef.current.set(key,normalized);
+      if(requestId===requestRef.current)draw(normalized,typeFilter);
+    } catch(e){if(e.name!=="AbortError"&&requestId===requestRef.current)setError("Маълумоти OpenStreetMap ҳоло дастрас нест. Каме баъд аз нав кӯшиш кунед.");}
+    finally{if(requestId===requestRef.current)setLoading(false);}
   }
   function draw(data,filter) {
     const group=markersRef.current;if(!group)return;group.clearLayers();
