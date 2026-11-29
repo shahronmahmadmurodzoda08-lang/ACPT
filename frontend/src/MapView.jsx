@@ -66,8 +66,8 @@ export default function RiskMap() {
     const requestId=++requestRef.current;
     abortRef.current?.abort();
     const z=map.getZoom();
-    if(z<7){setItems([]);setError("Барои дидани маҳаллаҳо ва муассисаҳо харитаро наздиктар кунед.");markersRef.current?.clearLayers();return;}
-    if(z<9&&typeFilter!=="all"&&typeFilter!=="settlement"){setItems([]);setError("Барои дидани ин навъи муассисаҳо то сатҳи шаҳр ё маҳалла наздик кунед (масштаб 9+).");markersRef.current?.clearLayers();return;}
+    if(z<7){setLoading(false);setItems([]);setError("Барои дидани маҳаллаҳо ва муассисаҳо харитаро наздиктар кунед.");markersRef.current?.clearLayers();return;}
+    if(z<9&&typeFilter!=="all"&&typeFilter!=="settlement"){setLoading(false);setItems([]);setError("Барои дидани ин навъи муассисаҳо то сатҳи шаҳр ё маҳалла наздик кунед (масштаб 9+).");markersRef.current?.clearLayers();return;}
     const bounds=map.getBounds(), key=[z, bounds.getSouth().toFixed(2),bounds.getWest().toFixed(2),bounds.getNorth().toFixed(2),bounds.getEast().toFixed(2)].join(":");
     if(cacheRef.current.has(key)){setLoading(false);draw(cacheRef.current.get(key),typeFilter);return;}
     const controller=new AbortController();abortRef.current=controller;
