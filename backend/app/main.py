@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import text
@@ -18,6 +18,7 @@ from app.tender_analysis import analyze_tender
 from app.company_analysis import summarize_company_activity
 from app.company_schemas import CompanyActivityRead
 from app.financial_analysis import analyze_recorded_prices
+from app.document_analysis import analyze_document_text, extract_pdf_text
 
 app = FastAPI(title=settings.app_name, description="API-и ACPT барои таҳлил ва мониторинги нишонаҳои эҳтимолии хавф.", version=settings.app_version)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
@@ -266,6 +267,27 @@ def list_evidence(case_id: int, db: Session = Depends(get_db), user: User = Depe
     if not db.get(ReviewCase, case_id):
         raise HTTPException(status_code=404, detail="Case not found")
     return db.query(Evidence).filter(Evidence.case_id == case_id).order_by(Evidence.created_at.asc()).all()
+
+
+@app.post("/api/v1/documents/analyze")
+async def analyze_document(file: UploadFile = File(...), user: User = Depends(require_roles("admin", "analyst", "investigator")), db: Session = Depends(get_db)):
+    if file.content_type not in {"application/pdf", "application/octet-stream"} and not (file.filename or "").lower().endswith(".pdf"):
+        raise HTTPException(status_code=415, detail="Танҳо файли PDF иҷозат аст.")
+    content = await file.read(10 * 1024 * 1024 + 1)
+    try:
+        extracted_text, page_count = extract_pdf_text(content)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    findings = analyze_document_text(extracted_text)
+    audit(db, user.id, "analyze_document", "document", file.filename or "document.pdf", f"pages={page_count}; findings={len(findings)}")
+    db.commit()
+    return {
+        "filename": (file.filename or "document.pdf")[:180],
+        "page_count": page_count,
+        "character_count": len(extracted_text),
+        "findings": findings,
+        "disclaimer": "Натиҷаҳо танҳо нишонаҳои матнӣ мебошанд. Онҳо далели қонуншиканӣ ё коррупсия нестанд ва санҷиши инсонӣ ҳатмист.",
+    }
 
 @app.get("/api/v1/audit")
 def list_audit_events(limit: int = 100, db: Session = Depends(get_db), user: User = Depends(require_roles("admin"))):
