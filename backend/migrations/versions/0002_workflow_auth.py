@@ -50,8 +50,22 @@ def upgrade():
         sa.Column("details", sa.Text(), nullable=False, server_default=""),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
+    op.execute("""
+        CREATE FUNCTION prevent_audit_event_mutation() RETURNS trigger AS $
+        BEGIN
+            RAISE EXCEPTION 'audit_events is append-only';
+        END;
+        $ LANGUAGE plpgsql;
+    """)
+    op.execute("""
+        CREATE TRIGGER audit_events_no_mutation
+        BEFORE UPDATE OR DELETE ON audit_events
+        FOR EACH ROW EXECUTE FUNCTION prevent_audit_event_mutation();
+    """)
 
 def downgrade():
+    op.execute("DROP TRIGGER IF EXISTS audit_events_no_mutation ON audit_events")
+    op.execute("DROP FUNCTION IF EXISTS prevent_audit_event_mutation()")
     op.drop_table("audit_events")
     op.drop_index("ix_evidence_case_id", table_name="evidence")
     op.drop_table("evidence")
