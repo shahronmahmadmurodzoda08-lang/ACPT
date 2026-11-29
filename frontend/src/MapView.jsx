@@ -38,13 +38,14 @@ function classify(t={}) {
   if(t.amenity==="fire_station") return "fire";
   if(t.landuse==="construction"||t.building==="construction"||t.construction) return "construction";
   if(t.office==="government"||t.government||t.amenity==="townhall"||t.amenity==="courthouse"||t.amenity==="embassy"||t.building==="government") return "government";
+  if(t.amenity==="public_building"||t.office==="administrative"||t.building==="public"||t.boundary==="administrative") return "settlement";
   if(t.place && ["city","town","village","municipality","district","suburb"].includes(t.place)) return "settlement";
   return null;
 }
 function queryFor(b, zoom) {
   const box = `${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}`;
-  if(zoom < 9) return `[out:json][timeout:25];(node["place"~"^(city|town|village|municipality|suburb)$"](${box});way["place"~"^(city|town|village|municipality|suburb)$"](${box}););out center tags;`;
-  return `[out:json][timeout:35];(nwr["amenity"~"^(school|university|college|police|hospital|clinic|doctors|fire_station|townhall|courthouse|embassy)$"](${box});nwr["office"="government"](${box});nwr["government"](${box});nwr["building"~"^(government|school|construction)$"](${box});nwr["landuse"="construction"](${box});nwr["construction"](${box});nwr["place"~"^(city|town|village|municipality|suburb)$"](${box}););out center tags;`;
+  if(zoom < 9) return `[out:json][timeout:35];(nwr["place"~"^(city|town|village|municipality|suburb)$"](${box});relation["boundary"="administrative"]["admin_level"~"^(4|6|7|8)$"](${box}););out center tags;`;
+  return `[out:json][timeout:35];(nwr["amenity"~"^(school|university|college|police|hospital|clinic|doctors|fire_station|townhall|courthouse|embassy)$"](${box});nwr["office"~"^(government|administrative)$"](${box});nwr["government"](${box});nwr["amenity"="public_building"](${box});nwr["building"~"^(government|public|school|construction)$"](${box});nwr["landuse"="construction"](${box});nwr["construction"](${box});nwr["place"~"^(city|town|village|municipality|suburb)$"](${box}););out center tags;`;
 }
 export default function RiskMap() {
   const host=useRef(null), mapRef=useRef(null), markersRef=useRef(null), abortRef=useRef(null), timerRef=useRef(null), cacheRef=useRef(new Map());
