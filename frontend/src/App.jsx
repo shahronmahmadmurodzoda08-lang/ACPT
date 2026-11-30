@@ -306,6 +306,16 @@ function App() {
         </article>}
                 {active==="tenders" && <article className="panel table-panel">
           <div className="panel-heading"><div><h2>Таҳлили тендерҳо</h2><p>Маълумоти воридшуда ва нишонаҳои хавфи шарҳшаванда</p></div>{["admin","analyst"].includes(user.role)&&<button className="primary-button compact" onClick={()=>setShowTenderForm(v=>!v)}><Plus size={15}/> Тендери нав</button>}</div>
+          <section className="official-source-panel">
+            <div className="official-source-head"><div><span className="source-live-dot"/> МАНБАЪҲОИ РАСМИИ МАЪЛУМОТ</div><small>Порталҳои кушодаи давлатӣ</small></div>
+            <div className="official-source-grid">
+              <a href="https://www.eprocurement.gov.tj/en/searchanno" target="_blank" rel="noreferrer"><strong>Эълонҳои тендер</strong><span>Рақам, унвон, усули харид ва муҳлат ↗</span></a>
+              <a href="https://eprocurement.gov.tj/en/register/contract" target="_blank" rel="noreferrer"><strong>Феҳристи шартномаҳо</strong><span>Шартнома, маблағ, харидор ва таъминкунанда ↗</span></a>
+              <a href="https://eprocurement.gov.tj/en/register/contract/index" target="_blank" rel="noreferrer"><strong>Шартномаҳои фаъол</strong><span>Санҷиши ҳолати шартномаҳо ↗</span></a>
+              <a href="https://edavlat.tj/en/zakupki/documents" target="_blank" rel="noreferrer"><strong>Ҳуҷҷатҳо ва қоидаҳо</strong><span>Қоидаҳои хариди давлатӣ ва санадҳо ↗</span></a>
+            </div>
+            <p>Маълумот аз порталҳои расмӣ дастрас аст. То пайваст шудани воридоти автоматӣ, маълумотро бо рақами тендер ва истиноди аслӣ дастӣ ворид кунед. Натиҷаи таҳлил танҳо нишонаи эҳтимолии хавф аст.</p>
+          </section>
           {showTenderForm && <form className="case-form tender-form" onSubmit={createTender}>
             <div className="tender-form-grid">
               <label>Рақами тендер<input required minLength={2} maxLength={80} value={tenderForm.external_id} onChange={e=>setTenderForm(v=>({...v,external_id:e.target.value}))}/></label>
