@@ -119,3 +119,15 @@
 @keyframes acpt-spin{to{transform:rotate(360deg)}}
 @keyframes acpt-marker-in{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
 @media(max-width:700px){.acpt-map-canvas{height:58vh;min-height:320px}.acpt-map-toolbar form{flex-basis:100%}.acpt-map-toolbar .map-locate{flex:1;padding:8px 6px}.acpt-map-filters button{font-size:9px;padding:8px 10px}}
+
+
+/* Refined demo access */
+.auth-card{animation:auth-enter .38s ease-out both}
+.auth-mark{box-shadow:0 0 0 7px color-mix(in srgb,var(--blue) 10%,transparent)}
+.auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:10px}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:var(--border)}
+.demo-button{display:flex;justify-content:center;align-items:center;gap:9px;padding:11px 14px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--text);font-size:11px;font-weight:600;transition:border-color .18s ease,transform .18s ease,background .18s ease}
+.demo-button:hover{border-color:var(--blue);background:var(--blue-soft);transform:translateY(-1px)}
+.demo-button span{color:var(--blue);font-size:16px}
+@keyframes auth-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.auth-card,.demo-button{animation:none;transition:none}}
