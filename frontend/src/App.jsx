@@ -29,33 +29,57 @@ async function apiRequest(path, options = {}, token = "") {
 }
 
 function LoginScreen({ onLogin, onDemo }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [mode,setMode]=useState("login");
+  const [username,setUsername]=useState("");
+  const [password,setPassword]=useState("");
+  const [confirm,setConfirm]=useState("");
+  const [showPassword,setShowPassword]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
   async function submit(e) {
-    e.preventDefault(); setError(""); setBusy(true);
+    e.preventDefault();setError("");setMessage("");setBusy(true);
     try {
-      const body = new URLSearchParams({ username, password });
-      const result = await apiRequest(`${API}/auth/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
-      onLogin(result.access_token);
-    } catch (err) { setError(err.message); }
-    finally { setBusy(false); }
+      if(mode==="register"){
+        if(password!==confirm) throw new Error("Паролҳо мувофиқат намекунанд.");
+        if(password.length<12) throw new Error("Парол бояд на камтар аз 12 аломат дошта бошад.");
+        await apiRequest(`${API}/auth/register`,{method:"POST",body:JSON.stringify({username,password})});
+        setMessage("Дархости бақайдгирӣ қабул шуд. Ҳисоб баъди фаъолсозии администратор дастрас мешавад.");
+        setMode("login");setPassword("");setConfirm("");
+      } else {
+        const body=new URLSearchParams({username,password});
+        const result=await apiRequest(`${API}/auth/token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+        onLogin(result.access_token);
+      }
+    } catch(err){setError(err.message);}
+    finally{setBusy(false);}
   }
   return <div className="auth-screen">
-    <form className="auth-card" onSubmit={submit}>
-      <div className="brand-mark auth-mark"><ShieldCheck size={27}/></div>
-      <div className="eyebrow">ANTI-CORRUPTION PLATFORM OF TAJIKISTAN</div>
-      <h1>Воридшавӣ ба ACPT</h1>
-      <p>Барои идомаи кор маълумоти ҳисоби худро ворид кунед.</p>
-      <label>Номи корбар<input autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required minLength={4}/></label>
-      <label>Парол<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>
-      {error && <div className="form-error" role="alert">{error}</div>}
-      <button className="primary-button" disabled={busy}>{busy ? "Санҷиш..." : "Ворид шудан"}</button>
-      <div className="auth-divider"><span>ё</span></div>
-      <button type="button" className="demo-button" onClick={onDemo}>Кушодани намоиши ACPT <span>→</span></button>
-      <small>Намоиш бо маълумоти сохта шудааст. Барои санҷиши интерфейс логин лозим нест.</small>
-    </form>
+    <div className="auth-ambient auth-ambient-one"/><div className="auth-ambient auth-ambient-two"/>
+    <div className="auth-layout">
+      <aside className="auth-showcase">
+        <div className="auth-brand"><div className="brand-mark"><ShieldCheck size={25}/></div><div><strong>ACPT</strong><small>ANTI-CORRUPTION PLATFORM</small></div></div>
+        <div className="auth-showcase-copy"><span className="auth-kicker"><i/> СИСТЕМАИ ТАҲЛИЛИ РАҚАМӢ</span><h2>Шаффофият.<br/><em>Назорат.</em><br/>Эътимод.</h2><p>Платформаи таҳлил ва мониторинги хавфҳои эҳтимолии коррупсионӣ дар Тоҷикистон.</p></div>
+        <div className="auth-feature-list"><div><ShieldCheck/><span><b>Таҳлили шарҳшаванда</b><small>Ҳар нишона бо сабаб ва манбаъ</small></span></div><div><Activity/><span><b>Мониторинги хавф</b><small>Маълумот ва нишондиҳандаҳои санҷишӣ</small></span></div><div><LockKeyhole/><span><b>Дастрасии муҳофизатшуда</b><small>Нақшҳо ва назорати корбарон</small></span></div></div>
+        <div className="auth-showcase-footer">ACPT · TAJIKISTAN <span>v0.3</span></div>
+      </aside>
+      <form className="auth-card" onSubmit={submit}>
+        <div className="auth-mobile-brand"><div className="brand-mark"><ShieldCheck size={23}/></div><strong>ACPT</strong></div>
+        <span className="auth-form-kicker">{mode==="login"?"ХУШ ОМАДЕД":"ҲИСОБИ НАВ"}</span>
+        <h1>{mode==="login"?"Воридшавӣ ба система":"Эҷоди ҳисоб"}</h1>
+        <p>{mode==="login"?"Барои идомаи кор маълумоти ҳисоби худро ворид кунед.":"Маълумоти худро ворид кунед, то дархости бақайдгирӣ фиристода шавад."}</p>
+        <label>Номи корбар<input autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required minLength={4} maxLength={60} placeholder="Номи корбар"/></label>
+        <label>Парол<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete={mode==="login"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} required minLength={mode==="register"?12:1} placeholder={mode==="register"?"На камтар аз 12 аломат":"Пароли шумо"}/><button type="button" className="auth-eye" onClick={()=>setShowPassword(v=>!v)} aria-label="Намоиши парол">{showPassword?"Пинҳон":"Намоиш"}</button></div></label>
+        {mode==="register"&&<label>Такрори парол<input type={showPassword?"text":"password"} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} required placeholder="Паролро такрор кунед"/></label>}
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        {message&&<div className="success-message" role="status">{message}</div>}
+        <button className="primary-button auth-submit" disabled={busy}>{busy?(mode==="login"?"Санҷиш...":"Фиристодан..."):(mode==="login"?"Ворид шудан":"Эҷоди ҳисоб")} <span>→</span></button>
+        <div className="auth-switch">{mode==="login"?"Ҳисоб надоред?":"Аллакай ҳисоб доред?"}<button type="button" onClick={()=>{setMode(v=>v==="login"?"register":"login");setError("");setMessage("");}}> {mode==="login"?"Бақайдгирӣ":"Воридшавӣ"}</button></div>
+        <div className="auth-divider"><span>ё</span></div>
+        <button type="button" className="demo-button" onClick={onDemo}>Кушодани намоиши ACPT <span>→</span></button>
+        <small className="auth-footnote">Ҳисоби нав то фаъолсозии администратор маҳдуд мемонад. Тасдиқи Gmail ҳанӯз ба сервер пайваст нашудааст.</small>
+      </form>
+    </div>
   </div>;
 }
 
