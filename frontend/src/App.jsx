@@ -316,6 +316,16 @@ function App() {
             </div>
             <p>Маълумот аз порталҳои расмӣ дастрас аст. То пайваст шудани воридоти автоматӣ, маълумотро бо рақами тендер ва истиноди аслӣ дастӣ ворид кунед. Натиҷаи таҳлил танҳо нишонаи эҳтимолии хавф аст.</p>
           </section>
+          <section className="official-source-panel">
+            <div className="official-source-head"><div><span className="source-live-dot"/> МАНБАЪҲОИ РАСМИИ МАЪЛУМОТ</div><small>Порталҳои расмии хариди давлатӣ</small></div>
+            <div className="official-source-grid">
+              <a href="https://portal.zakupki.gov.tj/en/searchanno" target="_blank" rel="noreferrer"><strong>Эълонҳои тендер</strong><span>Ҷустуҷӯи эълонҳо, муҳлат ва усули харид ↗</span></a>
+              <a href="https://eprocurement.gov.tj/en/register/contract/index" target="_blank" rel="noreferrer"><strong>Феҳристи шартномаҳо</strong><span>Рақам, маблағ, фармоишгар ва таъминкунанда ↗</span></a>
+              <a href="https://edavlat.tj/en/zakupki/tenders" target="_blank" rel="noreferrer"><strong>Эълонҳои Агентӣ</strong><span>Маълумоти нашршудаи харид ↗</span></a>
+              <a href="https://edavlat.tj/en/zakupki/main" target="_blank" rel="noreferrer"><strong>Сомонаи Агентӣ</strong><span>Маълумоти расмӣ ва тамос ↗</span></a>
+            </div>
+            <p>Ин истинодҳо ба манбаъҳои аслӣ мебаранд. Воридоти автоматӣ ҳоло пайваст нест; то он вақт рақами тендер, маълумот ва истиноди аслиро дастӣ сабт кунед. Натиҷаи таҳлил танҳо нишонаи эҳтимолии хавф аст.</p>
+          </section>
           {showTenderForm && <form className="case-form tender-form" onSubmit={createTender}>
             <div className="tender-form-grid">
               <label>Рақами тендер<input required minLength={2} maxLength={80} value={tenderForm.external_id} onChange={e=>setTenderForm(v=>({...v,external_id:e.target.value}))}/></label>
