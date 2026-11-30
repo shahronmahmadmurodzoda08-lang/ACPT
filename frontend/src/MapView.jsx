@@ -9,6 +9,7 @@ const OVERPASS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter"
 ];
+const TAJIKISTAN_BOUNDS = L.latLngBounds([[36.5,67.2],[41.2,75.5]]);
 const TYPES = [
   {id:"all",label:"Ҳама",icon:"◈"},
   {id:"school",label:"Мактабҳо",icon:"🎓"},
@@ -53,12 +54,12 @@ export default function RiskMap() {
   const typeRef=useRef("all");
   useEffect(()=>{
     if(!host.current||mapRef.current) return;
-    const map=L.map(host.current,{zoomControl:false,preferCanvas:true,minZoom:5,maxZoom:19}).setView([38.9,71.0],7);
+    const map=L.map(host.current,{zoomControl:false,preferCanvas:true,minZoom:6,maxZoom:19,maxBounds:TAJIKISTAN_BOUNDS,maxBoundsViscosity:1,zoomSnap:0.5}).fitBounds(TAJIKISTAN_BOUNDS,{padding:[12,12]});
     L.control.zoom({position:"bottomright"}).addTo(map);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}).addTo(map);
     const group=L.markerClusterGroup({chunkedLoading:true,showCoverageOnHover:false,maxClusterRadius:48,disableClusteringAtZoom:14});
     map.addLayer(group); mapRef.current=map; markersRef.current=group;
-    const refresh=()=>{setZoom(map.getZoom());clearTimeout(timerRef.current);timerRef.current=setTimeout(()=>load(map,typeRef.current),500);};
+    const refresh=()=>{setZoom(map.getZoom());clearTimeout(timerRef.current);timerRef.current=setTimeout(()=>load(map,typeRef.current),350);};
     map.on("moveend",refresh); refresh();
     return ()=>{clearTimeout(timerRef.current);abortRef.current?.abort();map.off();map.remove();mapRef.current=null;};
   },[]);
@@ -103,14 +104,15 @@ export default function RiskMap() {
   useEffect(()=>{typeRef.current=type;if(mapRef.current)load(mapRef.current,type);},[type]);
   async function searchPlace(e){
     e.preventDefault();if(!query.trim())return;setError("");
-    try{const res=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=tj&limit=1&q="+encodeURIComponent(query.trim()),{headers:{"Accept":"application/json"}});if(!res.ok)throw new Error();const rows=await res.json();if(!rows.length)throw new Error();mapRef.current.flyTo([Number(rows[0].lat),Number(rows[0].lon)],13,{duration:1.6});}
+    try{const res=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=tj&limit=1&q="+encodeURIComponent(query.trim()),{headers:{"Accept":"application/json"}});if(!res.ok)throw new Error();const rows=await res.json();if(!rows.length)throw new Error();const point=L.latLng(Number(rows[0].lat),Number(rows[0].lon));if(!TAJIKISTAN_BOUNDS.contains(point))throw new Error();mapRef.current.flyTo(point,13,{duration:1.1});}
     catch{setError("Ин ҷой дар маълумоти харита ёфт нашуд.");}
   }
   return <section className="acpt-map-shell">
     <div className="acpt-map-toolbar"><form onSubmit={searchPlace}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ҷустуҷӯи шаҳр, ноҳия ё маҳалла..."/><button type="submit">Ҷустуҷӯ</button></form><button className="map-locate" onClick={()=>mapRef.current?.flyTo([38.56,68.78],12,{duration:1.5})}>Душанбе</button><button className="map-locate" onClick={()=>mapRef.current?.flyTo([37.91,69.78],11,{duration:1.5})}>Кӯлоб</button><button className="map-locate" onClick={()=>mapRef.current?.flyTo([40.28,69.62],11,{duration:1.5})}>Хуҷанд</button></div>
     <div className="acpt-map-filters">{TYPES.map(t=><button key={t.id} className={type===t.id?"selected":""} onClick={()=>setType(t.id)}>{t.icon} {t.label}</button>)}</div>
     <div className="acpt-map-canvas"><div ref={host} className="acpt-leaflet-map"/>{loading&&<div className="map-loading"><span/>Маълумоти харита бор шуда истодааст...</div>}</div>
-    <div className="acpt-map-status"><strong>{count.toLocaleString("tg-TJ")}</strong> объекти харитавӣ дар минтақаи намоён {zoom<9?"· Барои муассисаҳо масштабро зиёд кунед":""}</div>
+    <div className="map-legend">{Object.entries(STYLE).map(([key,value])=><span key={key}><i style={{background:value.color}}/>{value.label}</span>)}</div>
+    <div className="acpt-map-status"><strong>{count.toLocaleString("tg-TJ")}</strong> объект дар қисми намоёни Тоҷикистон {zoom<9?"· Барои муассисаҳо наздик кунед":""}</div>
     {error&&<p className="map-error">{error}</p>}
     <p className="map-disclaimer">Манбаъ: OpenStreetMap, маълумоти ҷамъиятии ихтиёран воридшуда. Пӯшиши муассисаҳо метавонад нопурра ё кӯҳна бошад. Нуқтаҳо ҷойгиршавиро нишон медиҳанд, на далели хавф ё қонуншиканӣ.</p>
   </section>;
