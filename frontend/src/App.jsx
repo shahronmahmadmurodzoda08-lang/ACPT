@@ -28,7 +28,7 @@ async function apiRequest(path, options = {}, token = "") {
   return data;
 }
 
-function LoginScreen({ onLogin }) {
+function LoginScreen({ onLogin, onDemo }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,7 +52,9 @@ function LoginScreen({ onLogin }) {
       <label>Парол<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>
       {error && <div className="form-error" role="alert">{error}</div>}
       <button className="primary-button" disabled={busy}>{busy ? "Санҷиш..." : "Ворид шудан"}</button>
-      <small>Ҳисобҳои нав танҳо баъди тасдиқи администратор фаъол мешаванд.</small>
+      <div className="auth-divider"><span>ё</span></div>
+      <button type="button" className="demo-button" onClick={onDemo}>Кушодани намоиши ACPT <span>→</span></button>
+      <small>Намоиш бо маълумоти сохта шудааст. Барои санҷиши интерфейс логин лозим нест.</small>
     </form>
   </div>;
 }
@@ -60,6 +62,7 @@ function LoginScreen({ onLogin }) {
 function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("acpt-token") || "");
   const [user, setUser] = useState(null);
+  const [demoMode, setDemoMode] = useState(false);
   const [active, setActive] = useState("dashboard");
   const [theme, setTheme] = useState(() => localStorage.getItem("acpt-theme") || "dark");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -90,7 +93,23 @@ function App() {
   const [users, setUsers] = useState([]);
   const [userRoleDraft, setUserRoleDraft] = useState({});
 
+  const enterDemo = () => {
+    setDemoMode(true);
+    setToken("");
+    setUser({ username: "demo_user", role: "analyst" });
+    setIndicators([
+      {id:1,title:"Муҳлати кӯтоҳи пешниҳоди дархост",category:"Тендер",description:"Муҳлати пешниҳод нисбат ба меъёри намунавӣ кӯтоҳ аст.",source_reference:"DEMO-TND-001",risk_level:"high"},
+      {id:2,title:"Такрори ғолиб дар чанд тендер",category:"Ширкат",description:"Як таъминкунанда дар чанд озмун ғолиб шудааст.",source_reference:"DEMO-CMP-002",risk_level:"medium"},
+      {id:3,title:"Фарқияти нархи пешниҳодшуда",category:"Молия",description:"Нарх аз медианаи гурӯҳи муқоисавӣ фарқ мекунад.",source_reference:"DEMO-FIN-003",risk_level:"medium"}
+    ]);
+    setCases([{id:1,title:"Санҷиши тендери намунавӣ",status:"open",severity:"high"}]);
+    setTenders([{id:1,title:"Хариди таҷҳизоти компютерӣ",procuring_entity:"Муассисаи намунавӣ",bidder_count:2}]);
+    setCompanies([]);
+    setPriceComparisons([]);
+  };
+
   const logout = useCallback(() => {
+    setDemoMode(false);
     sessionStorage.removeItem("acpt-token"); setToken(""); setUser(null);
     setIndicators([]); setCases([]);
   }, []);
@@ -218,7 +237,7 @@ function App() {
 
   const filteredIndicators = useMemo(() => indicators.filter(x => [x.title,x.category,x.description,x.source_reference].join(" ").toLowerCase().includes(query.toLowerCase())), [indicators,query]);
   const current = modules.find(item => item.id === active) || (active === "admin" ? { label: "Идоракунии корбарон" } : modules[0]);
-  if (!token || !user) return <LoginScreen onLogin={setToken}/>;
+  if ((!token && !demoMode) || !user) return <LoginScreen onLogin={setToken} onDemo={enterDemo}/>;
 
   const highCount = indicators.filter(x=>x.risk_level==="high").length;
   const mediumCount = indicators.filter(x=>x.risk_level==="medium").length;
@@ -242,10 +261,10 @@ function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="topbar-left"><button className="icon-button mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Меню"><Menu size={20}/></button><div className="breadcrumb">ACPT <span>/</span> {current.label}</div></div>
-        <div className="topbar-actions"><label className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ҷустуҷӯи нишонаҳо..."/></label><button className="icon-button" onClick={()=>loadData(token)} aria-label="Навсозӣ"><RefreshCw size={17}/></button><button className="icon-button" onClick={()=>setTheme(theme==="dark"?"light":"dark")} aria-label="Тағйири мавзӯъ">{theme==="dark"?<Sun size={18}/>:<Moon size={18}/>}</button><button className="profile-button" onClick={logout}><span className="avatar">{user.username.slice(0,1).toUpperCase()}</span><span className="profile-name">{user.username}</span><LogOut size={15}/></button></div>
+        <div className="topbar-actions"><label className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ҷустуҷӯи нишонаҳо..."/></label><button className="icon-button" onClick={()=>demoMode ? setNotice("Намоиши санҷишӣ фаъол аст; маълумот аз база бор карда намешавад.") : loadData(token)} aria-label="Навсозӣ"><RefreshCw size={17}/></button><button className="icon-button" onClick={()=>setTheme(theme==="dark"?"light":"dark")} aria-label="Тағйири мавзӯъ">{theme==="dark"?<Sun size={18}/>:<Moon size={18}/>}</button><button className="profile-button" onClick={logout}><span className="avatar">{user.username.slice(0,1).toUpperCase()}</span><span className="profile-name">{user.username}</span><LogOut size={15}/></button></div>
       </header>
       <section className="content">
-        <div className="page-heading"><div><div className="eyebrow">ANTI-CORRUPTION PLATFORM OF TAJIKISTAN</div><h1>{current.label}</h1><p>Маълумоти воқеӣ аз API ва PostgreSQL. Ҳар нишона танҳо барои санҷиши инсонӣ аст.</p></div><div className="demo-badge"><span/> {user.role.toUpperCase()}</div></div>
+        <div className="page-heading"><div><div className="eyebrow">ANTI-CORRUPTION PLATFORM OF TAJIKISTAN</div><h1>{current.label}</h1><p>{demoMode ? "Маълумоти намунавӣ барои санҷиши интерфейс. " : "Маълумоти воқеӣ аз API ва PostgreSQL. "}Ҳар нишона танҳо барои санҷиши инсонӣ аст.</p></div><div className="demo-badge"><span/> {user.role.toUpperCase()}</div></div>
         {notice && <div className="success-message"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice("")}>×</button></div>}
         {error && <div className="form-error global-error" role="alert">{error}<button onClick={()=>setError("")}>×</button></div>}
         {loading && <div className="loading-line">Маълумот бор шуда истодааст...</div>}
