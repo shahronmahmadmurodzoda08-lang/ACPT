@@ -57,6 +57,9 @@ export default function RiskMap() {
     const map=L.map(host.current,{zoomControl:false,preferCanvas:true,minZoom:6,maxZoom:19,maxBounds:TAJIKISTAN_BOUNDS,maxBoundsViscosity:1,zoomSnap:0.5}).fitBounds(TAJIKISTAN_BOUNDS,{padding:[12,12]});
     L.control.zoom({position:"bottomright"}).addTo(map);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}).addTo(map);
+    const boundaryLayer=L.geoJSON(null,{style:feature=>({color:feature?.properties?.code?"#e1ad58":"#f0c66c",weight:feature?.properties?.code?1.5:2.8,opacity:.95,fillColor:"#d5a84e",fillOpacity:.035,dashArray:feature?.properties?.code?"4 4":null}),onEachFeature:(feature,layer)=>{const name=feature?.properties?.name?.tg||feature?.properties?.name?.ru||feature?.properties?.name||"Тоҷикистон";layer.bindTooltip(String(name),{sticky:true,direction:"center",className:"acpt-region-tooltip"});}}).addTo(map);
+    fetch("https://havo.tj/api/v1/regions/outline").then(r=>{if(!r.ok)throw new Error("boundary");return r.json();}).then(g=>{if(g?.geometry)boundaryLayer.addData(g);}).catch(()=>{});
+    fetch("https://havo.tj/api/v1/regions").then(r=>{if(!r.ok)throw new Error("regions");return r.json();}).then(g=>{if(g?.features?.length)boundaryLayer.addData(g);}).catch(()=>{});
     const group=L.markerClusterGroup({chunkedLoading:true,showCoverageOnHover:false,maxClusterRadius:48,disableClusteringAtZoom:14});
     map.addLayer(group); mapRef.current=map; markersRef.current=group;
     const refresh=()=>{setZoom(map.getZoom());clearTimeout(timerRef.current);timerRef.current=setTimeout(()=>load(map,typeRef.current),350);};
