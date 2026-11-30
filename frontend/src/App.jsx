@@ -97,13 +97,19 @@ function App() {
     setDemoMode(true);
     setToken("");
     setUser({ username: "demo_user", role: "analyst" });
-    setIndicators([
-      {id:1,title:"Муҳлати кӯтоҳи пешниҳоди дархост",category:"Тендер",description:"Муҳлати пешниҳод нисбат ба меъёри намунавӣ кӯтоҳ аст.",source_reference:"DEMO-TND-001",risk_level:"high"},
-      {id:2,title:"Такрори ғолиб дар чанд тендер",category:"Ширкат",description:"Як таъминкунанда дар чанд озмун ғолиб шудааст.",source_reference:"DEMO-CMP-002",risk_level:"medium"},
-      {id:3,title:"Фарқияти нархи пешниҳодшуда",category:"Молия",description:"Нарх аз медианаи гурӯҳи муқоисавӣ фарқ мекунад.",source_reference:"DEMO-FIN-003",risk_level:"medium"}
-    ]);
-    setCases([{id:1,title:"Санҷиши тендери намунавӣ",status:"open",severity:"high"}]);
-    setTenders([{id:1,title:"Хариди таҷҳизоти компютерӣ",procuring_entity:"Муассисаи намунавӣ",bidder_count:2}]);
+    setIndicators([]);
+    setCases([]);
+    setTenders([{
+      id:"public-444467", external_id:"444467",
+      title:"Хариди либосҳои рақсӣ, кулер барои об, таҷҳизоти равшанидиҳанда ва пулти микшерӣ",
+      procuring_entity:"Муассисаи давлатии Кохи фарҳанги Суғдиён, шаҳри Хуҷанд",
+      published_at:"2026-11-26T16:15:00+05:00",
+      deadline_at:"2026-12-06T16:15:00+05:00",
+      bidder_count:null, estimated_value:null, currency:"TJS",
+      source_url:"https://www.eprocurement.gov.tj/en/searchanno",
+      risk_score:null, risk_level:"pending", analysis:[],
+      source_label:"Портали расмии хариди давлатӣ"
+    }]);
     setCompanies([]);
     setPriceComparisons([]);
   };
@@ -307,24 +313,12 @@ function App() {
                 {active==="tenders" && <article className="panel table-panel">
           <div className="panel-heading"><div><h2>Таҳлили тендерҳо</h2><p>Маълумоти воридшуда ва нишонаҳои хавфи шарҳшаванда</p></div>{["admin","analyst"].includes(user.role)&&<button className="primary-button compact" onClick={()=>setShowTenderForm(v=>!v)}><Plus size={15}/> Тендери нав</button>}</div>
           <section className="official-source-panel">
-            <div className="official-source-head"><div><span className="source-live-dot"/> МАНБАЪҲОИ РАСМИИ МАЪЛУМОТ</div><small>Порталҳои кушодаи давлатӣ</small></div>
+            <div className="official-source-head"><div><span className="source-live-dot"/> МАНБАИ РАСМӢ</div><small>Портали хариди давлатии Тоҷикистон</small></div>
             <div className="official-source-grid">
-              <a href="https://www.eprocurement.gov.tj/en/searchanno" target="_blank" rel="noreferrer"><strong>Эълонҳои тендер</strong><span>Рақам, унвон, усули харид ва муҳлат ↗</span></a>
-              <a href="https://eprocurement.gov.tj/en/register/contract" target="_blank" rel="noreferrer"><strong>Феҳристи шартномаҳо</strong><span>Шартнома, маблағ, харидор ва таъминкунанда ↗</span></a>
-              <a href="https://eprocurement.gov.tj/en/register/contract/index" target="_blank" rel="noreferrer"><strong>Шартномаҳои фаъол</strong><span>Санҷиши ҳолати шартномаҳо ↗</span></a>
-              <a href="https://edavlat.tj/en/zakupki/documents" target="_blank" rel="noreferrer"><strong>Ҳуҷҷатҳо ва қоидаҳо</strong><span>Қоидаҳои хариди давлатӣ ва санадҳо ↗</span></a>
+              <a href="https://www.eprocurement.gov.tj/en/searchanno" target="_blank" rel="noreferrer"><strong>Эълонҳои тендер</strong><span>Ҷустуҷӯ ва санҷиши эълонҳои нашршуда ↗</span></a>
+              <a href="https://www.eprocurement.gov.tj/en/register/contract/index" target="_blank" rel="noreferrer"><strong>Феҳристи шартномаҳо</strong><span>Санҷиши маълумоти шартномаҳо ↗</span></a>
             </div>
-            <p>Маълумот аз порталҳои расмӣ дастрас аст. То пайваст шудани воридоти автоматӣ, маълумотро бо рақами тендер ва истиноди аслӣ дастӣ ворид кунед. Натиҷаи таҳлил танҳо нишонаи эҳтимолии хавф аст.</p>
-          </section>
-          <section className="official-source-panel">
-            <div className="official-source-head"><div><span className="source-live-dot"/> МАНБАЪҲОИ РАСМИИ МАЪЛУМОТ</div><small>Порталҳои расмии хариди давлатӣ</small></div>
-            <div className="official-source-grid">
-              <a href="https://portal.zakupki.gov.tj/en/searchanno" target="_blank" rel="noreferrer"><strong>Эълонҳои тендер</strong><span>Ҷустуҷӯи эълонҳо, муҳлат ва усули харид ↗</span></a>
-              <a href="https://eprocurement.gov.tj/en/register/contract/index" target="_blank" rel="noreferrer"><strong>Феҳристи шартномаҳо</strong><span>Рақам, маблағ, фармоишгар ва таъминкунанда ↗</span></a>
-              <a href="https://edavlat.tj/en/zakupki/tenders" target="_blank" rel="noreferrer"><strong>Эълонҳои Агентӣ</strong><span>Маълумоти нашршудаи харид ↗</span></a>
-              <a href="https://edavlat.tj/en/zakupki/main" target="_blank" rel="noreferrer"><strong>Сомонаи Агентӣ</strong><span>Маълумоти расмӣ ва тамос ↗</span></a>
-            </div>
-            <p>Ин истинодҳо ба манбаъҳои аслӣ мебаранд. Воридоти автоматӣ ҳоло пайваст нест; то он вақт рақами тендер, маълумот ва истиноди аслиро дастӣ сабт кунед. Натиҷаи таҳлил танҳо нишонаи эҳтимолии хавф аст.</p>
+            <p>Маълумоти зер аз рӯйхати нашршудаи портали давлатӣ гирифта шудааст. Маълумоти маблағ ва иштирокчиён дастрас набуд; бинобар ин холҳои хавф ҳисоб карда нашудаанд.</p>
           </section>
           {showTenderForm && <form className="case-form tender-form" onSubmit={createTender}>
             <div className="tender-form-grid">
