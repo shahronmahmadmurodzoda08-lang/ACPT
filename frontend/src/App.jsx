@@ -7,7 +7,7 @@ import {
   RefreshCw, LockKeyhole, FileText, CheckCircle2
 } from "lucide-react";
 
-const API = "/api/v1";
+const API = `${import.meta.env.VITE_API_BASE_URL || "https://acpt-api.onrender.com"}/api/v1`;
 const modules = [
   { id: "dashboard", label: "Панели идоракунӣ", icon: LayoutDashboard },
   { id: "tenders", label: "Таҳлили тендерҳо", icon: ClipboardList },
@@ -26,6 +26,35 @@ async function apiRequest(path, options = {}, token = "") {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.detail || `Хатои сервер: ${response.status}`);
   return data;
+}
+
+function ACPTLogo({ small = false }) {
+  return <div className={`brand-mark acpt-logo ${small ? "acpt-logo-small" : ""}`} aria-label="ACPT logo">
+    <svg viewBox="0 0 48 48" role="img" aria-hidden="true">
+      <path d="M24 3.5 40 9v12.2c0 10.2-6.4 18.3-16 23.3C14.4 39.5 8 31.4 8 21.2V9L24 3.5Z" fill="none" stroke="currentColor" strokeWidth="2.2"/>
+      <path d="m15.5 24.5 5.4 5.2 11.8-12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M24 9v7" stroke="currentColor" strokeWidth="1.5" opacity=".65"/>
+    </svg>
+  </div>;
+}
+
+function DashboardPortrait() {
+  return <div className="dashboard-portrait" aria-label="Намои рамзии шаффофият">
+    <div className="portrait-orbit orbit-one"/><div className="portrait-orbit orbit-two"/>
+    <svg viewBox="0 0 300 330" role="img" aria-hidden="true">
+      <defs><linearGradient id="tower" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f4d38c"/><stop offset="1" stopColor="#b98742"/></linearGradient><linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#a6d6e5"/><stop offset="1" stopColor="#315d79"/></linearGradient></defs>
+      <circle cx="153" cy="107" r="72" fill="#d5ae65" opacity=".12"/>
+      <path d="M25 285h250" stroke="#d5ae65" strokeWidth="2" opacity=".65"/>
+      <path d="M55 285V164h42v121M203 285V142h42v143" fill="#18364c" stroke="#d5ae65" strokeWidth="1.5"/>
+      <path d="M64 180h24m-24 18h24m-24 18h24m-24 18h24m-24 18h24m119-128h58l-29-34-29 34Zm7 0v132m44-132v132m-44-105h44m-44 28h44m-44 28h44m-44 28h44" fill="none" stroke="url(#tower)" strokeWidth="3"/>
+      <path d="M104 285V117h92v168" fill="#102a40" stroke="#d5ae65" strokeWidth="2"/>
+      <path d="M116 132h68v14h-68zm0 29h68v14h-68zm0 29h68v14h-68zm0 29h68v14h-68z" fill="url(#glass)" opacity=".75"/>
+      <path d="M141 285v-36a9 9 0 0 1 18 0v36" fill="#d5ae65"/>
+      <path d="m150 70 9 18 20 3-14 14 3 20-18-10-18 10 3-20-14-14 20-3z" fill="#f2d69b" opacity=".9"/>
+      <path d="M39 265h-9v-27h9m231 27h-9v-27h9" stroke="#d5ae65" strokeWidth="2" fill="none"/>
+    </svg>
+    <span className="portrait-caption">ШАФФОФИЯ · МАСЪУЛИЯТ · НАЗОРАТ</span>
+  </div>;
 }
 
 function LoginScreen({ onLogin, onDemo }) {
@@ -58,13 +87,13 @@ function LoginScreen({ onLogin, onDemo }) {
     <div className="auth-ambient auth-ambient-one"/><div className="auth-ambient auth-ambient-two"/>
     <div className="auth-layout">
       <aside className="auth-showcase">
-        <div className="auth-brand"><div className="brand-mark"><ShieldCheck size={25}/></div><div><strong>ACPT</strong><small>ANTI-CORRUPTION PLATFORM</small></div></div>
+        <div className="auth-brand"><ACPTLogo/><div><strong>ACPT</strong><small>ANTI-CORRUPTION PLATFORM</small></div></div>
         <div className="auth-showcase-copy"><span className="auth-kicker"><i/> СИСТЕМАИ ТАҲЛИЛИ РАҚАМӢ</span><h2>Шаффофият.<br/><em>Назорат.</em><br/>Эътимод.</h2><p>Платформаи таҳлил ва мониторинги хавфҳои эҳтимолии коррупсионӣ дар Тоҷикистон.</p></div>
         <div className="auth-feature-list"><div><ShieldCheck/><span><b>Таҳлили шарҳшаванда</b><small>Ҳар нишона бо сабаб ва манбаъ</small></span></div><div><Activity/><span><b>Мониторинги хавф</b><small>Маълумот ва нишондиҳандаҳои санҷишӣ</small></span></div><div><LockKeyhole/><span><b>Дастрасии муҳофизатшуда</b><small>Нақшҳо ва назорати корбарон</small></span></div></div>
         <div className="auth-showcase-footer">ACPT · TAJIKISTAN <span>v0.3</span></div>
       </aside>
       <form className="auth-card" onSubmit={submit}>
-        <div className="auth-mobile-brand"><div className="brand-mark"><ShieldCheck size={23}/></div><strong>ACPT</strong></div>
+        <div className="auth-mobile-brand"><ACPTLogo/><strong>ACPT</strong></div>
         <span className="auth-form-kicker">{mode==="login"?"ХУШ ОМАДЕД":"ҲИСОБИ НАВ"}</span>
         <h1>{mode==="login"?"Воридшавӣ ба система":"Эҷоди ҳисоб"}</h1>
         <p>{mode==="login"?"Барои идомаи кор маълумоти ҳисоби худро ворид кунед.":"Маълумоти худро ворид кунед, то дархости бақайдгирӣ фиристода шавад."}</p>
@@ -151,9 +180,12 @@ function App() {
         apiRequest(`${API}/auth/me`, {}, authToken),
         apiRequest(`${API}/indicators?limit=100`, {}, authToken),
         apiRequest(`${API}/cases`, {}, authToken).catch(() => []),
-        apiRequest(`${API}/tenders?limit=100`, {}, authToken).catch(() => [])
+        apiRequest(`${API}/tenders?limit=100`, {}, authToken).catch(() => []),
+        apiRequest(`${API}/companies/activity?limit=100`, {}, authToken).catch(() => []),
+        apiRequest(`${API}/finance/price-comparisons?limit=100`, {}, authToken).catch(() => [])
       ]);
       setUser(me); setIndicators(indicatorData); setCases(caseData); setTenders(tenderData);
+      setCompanies(companyData); setPriceComparisons(priceData);
       if (me.role === "admin") {
         const userData = await apiRequest(`${API}/admin/users`, {}, authToken);
         setUsers(userData);
@@ -299,6 +331,16 @@ function App() {
         {error && <div className="form-error global-error" role="alert">{error}<button onClick={()=>setError("")}>×</button></div>}
         {loading && <div className="loading-line">Маълумот бор шуда истодааст...</div>}
         {active==="dashboard" && <>
+          <section className="dashboard-hero">
+            <div className="hero-copy">
+              <span className="hero-kicker"><i/> СИСТЕМАИ НАЗОРАТИ РАҚАМӢ</span>
+              <h2>Маълумотро бинед.<br/><em>Хавфро пеш аз зарар муайян кунед.</em></h2>
+              <p>ACPT маълумоти хариди давлатиро ба нишондиҳандаҳои фаҳмо табдил медиҳад, то мутахассисон ҳолатҳои шубҳанокро сари вақт санҷанд.</p>
+              <button className="hero-action" onClick={()=>setActive("tenders")}>Оғози таҳлили тендерҳо <span>↗</span></button>
+              <div className="hero-proof"><span><b>{tenders.length}</b> тендери сабтшуда</span><span><b>{cases.length}</b> парвандаи назоратӣ</span></div>
+            </div>
+            <DashboardPortrait/>
+          </section>
           <div className="metric-grid">{metrics.map(m=>{const Icon=m.icon;return <article className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className="metric-icon"><Icon size={19}/></div></div><strong>{m.value}</strong><small>{m.note}</small></article>;})}</div>
           <div className="section-grid">
             <article className="panel overview-panel"><div className="panel-heading"><div><h2>Тақсимоти нишонаҳо</h2><p>Аз маълумоти сабтшуда дар база</p></div></div>
